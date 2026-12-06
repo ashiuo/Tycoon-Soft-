@@ -1,0 +1,1086 @@
+STUDIO TYCOON — MASTER DEVELOPMENT DIRECTIVE
+
+Complete Product Vision, Systems Roadmap, Implementation and Quality Requirements
+
+Repository: "ashiuo/Tycoon-Soft-"
+Authorized branch: "main" only
+Latest known commit: "571400cfbe71ad682013060f1ede8e7de3448f9a"
+Project: Studio Tycoon
+Your role: Lead engineer, game systems architect, UI/UX implementer, and quality assurance engineer.
+
+---
+
+1. PRIMARY DIRECTIVE
+
+Develop Studio Tycoon into a polished, historically grounded, open-ended business and technology-industry simulation.
+
+This is a long-term product vision. The objective is not to make a collection of disconnected features. Every system must integrate with the existing simulation, economy, employees, office, technology progression, and save system.
+
+You are authorized to work directly on "main".
+
+You must:
+
+- Inspect the actual repository before making changes.
+- Preserve existing functionality and completed work.
+- Implement the roadmap in the sequence specified below.
+- Make meaningful progress without waiting for approval after every small task.
+- Divide implementation into coherent, testable stages.
+- Test each stage before committing it.
+- Commit completed stages directly to "main".
+- Update documentation as systems evolve.
+- Keep the game playable after every completed stage.
+
+Do not attempt to implement the entire roadmap in one enormous, unverified change. The roadmap describes the complete target. Implement it progressively, with clear boundaries and working checkpoints.
+
+Do not stop after writing another plan or architecture document. Inspect, implement, test, and commit the work.
+
+If a stage reveals a serious architectural problem, investigate and correct it before building additional systems on top of it.
+
+---
+
+2. PRODUCT VISION
+
+The player starts a company in a selected year, beginning in 1980 or later.
+
+Initially, the company operates as a small game development studio. Over time, it can grow into a major technology company involved in:
+
+- Video game development.
+- Software development.
+- Game publishing and distribution.
+- Hardware research and manufacturing.
+- Computer and gaming hardware.
+- Console and handheld development.
+- Online infrastructure and server hosting.
+- Multiplayer and persistent online games.
+- Mobile development and live services.
+- Research and technological innovation.
+
+The player should have freedom to expand, specialize, compete, experiment, and manage the company over many decades.
+
+The simulation should feel like a real business and technology industry, not simply a collection of menus and progress bars.
+
+Every major system should have meaningful decisions, consequences, costs, dependencies, and opportunities.
+
+---
+
+3. HISTORICAL PROGRESSION
+
+The game must support starting years from 1980 onward.
+
+Technology, equipment, platforms, materials, software, production methods, marketing channels, distribution methods, and infrastructure must become available according to historical progression.
+
+Examples of historical periods:
+
+1980s
+
+- Early personal computers.
+- Arcade and home console development.
+- Limited development tools.
+- Early game publishing and physical distribution.
+- Basic office equipment.
+
+1990s
+
+- 16-bit and 32-bit platforms.
+- More advanced computers.
+- Early 3D development.
+- Improved production tools.
+- Growing international markets.
+
+2000s
+
+- Advanced 3D engines.
+- Online multiplayer.
+- Digital distribution.
+- Larger development teams.
+- More sophisticated hardware.
+
+2010s
+
+- Mobile platforms.
+- Digital marketplaces.
+- Cloud services.
+- Advanced engines and production pipelines.
+- Online communities and live services.
+
+2020s and beyond
+
+- Modern development tools.
+- Advanced hardware.
+- Cloud infrastructure.
+- Large-scale online services.
+- New technologies and production opportunities.
+
+These are examples, not rigid limits.
+
+Requirements:
+
+1. Historical availability must be data-driven.
+2. Do not hard-code historical restrictions throughout the UI.
+3. Systems must support future expansion into additional decades.
+4. Existing companies must be able to continue progressing into modern eras.
+5. A company founded in 1985 must be able to become a modern technology company.
+6. Historical availability must affect gameplay, not just item names and descriptions.
+7. The simulation must distinguish between a technology being invented, commercially available, affordable, and adopted by the market.
+
+Create or extend a centralized historical technology and availability system where appropriate.
+
+---
+
+4. OFFICE CONSTRUCTION AND FURNITURE
+
+This is one of the most important gameplay systems.
+
+The office must become a flexible construction environment rather than a static collection of placed objects.
+
+4.1 Furniture inventory
+
+Implement a proper company-owned furniture inventory.
+
+The player must have three distinct actions:
+
+Store
+
+- Remove furniture from the office.
+- Transfer it into company inventory.
+- Do not issue a sale refund.
+- Preserve its identity and relevant properties.
+
+Retrieve
+
+- Place an owned inventory item back into the office.
+- Do not charge the player again.
+- Remove it from inventory only after successful placement.
+- If placement fails, preserve the item in inventory.
+
+Sell
+
+- Permanently dispose of the item.
+- Apply the existing resale policy. The current expected policy is 60% of catalog purchase price unless the actual implementation establishes a different existing rule.
+- Record the financial transaction exactly once.
+
+Requirements:
+
+- Inventory must persist across saves and loads.
+- Items must not be duplicated.
+- Preserve item identity, type, dimensions, and relevant properties.
+- Safely clear or update employee and workstation assignments.
+- Stored furniture must not incur active office upkeep unless the existing economic model explicitly requires it.
+- Do not introduce arbitrary inventory capacity restrictions.
+- Inventory must integrate with the existing furniture catalog and construction interface.
+
+4.2 Room construction and editing
+
+Implement a dedicated room construction workflow.
+
+The player should be able to:
+
+- Draw rooms by dragging to define an area.
+- Preview the room before confirming.
+- Resize existing rooms.
+- Edit and reassign rooms.
+- Create different room types.
+- Change room materials and appearance.
+- Remove or modify rooms safely.
+
+Room construction must validate:
+
+- Boundaries.
+- Area.
+- Overlap.
+- Walls.
+- Doors and access.
+- Furniture placement.
+- Employee assignments.
+- Valid connections to the rest of the office.
+
+Do not assume every room must remain a simple rectangle if the current architecture supports a more flexible tile-region model.
+
+Avoid destructive edits that silently delete furniture or invalidate assignments.
+
+Provide clear feedback when an operation is invalid.
+
+4.3 Construction materials
+
+Expand the available construction materials over time.
+
+Examples:
+
+- Wood.
+- Carpet.
+- Ceramic and other tiles.
+- Concrete.
+- Brick.
+- Painted walls.
+- Glass.
+- Metal.
+- Plastic.
+- Premium flooring and finishes.
+
+Materials should influence visual appearance and may influence cost, maintenance, comfort, or prestige where appropriate.
+
+Material availability should respect historical progression.
+
+4.4 Furniture and office assets
+
+Expand the catalog with appropriate historical equipment and furnishings:
+
+- Desks.
+- Chairs.
+- Tables.
+- Sofas.
+- Cabinets.
+- Shelves.
+- Lamps.
+- Plants.
+- Posters.
+- Lighting.
+- Computers.
+- Monitors.
+- Office equipment.
+- Reception furniture.
+- Breakroom furniture.
+- Research and specialized equipment.
+
+Furniture should have appropriate dimensions, visual consistency, prices, and historical availability.
+
+---
+
+5. CONSTRUCTION UNDO AND REDO
+
+Implement a reliable undo/redo system for construction actions.
+
+It should cover:
+
+- Furniture placement.
+- Furniture movement.
+- Furniture storage.
+- Furniture retrieval.
+- Furniture sale.
+- Room creation.
+- Room resizing and editing.
+- Wall placement and removal.
+- Door and window changes.
+- Floor painting and material changes.
+- Office expansion.
+
+Requirements:
+
+1. Undo must reverse the last committed action.
+2. Redo must reapply the reversed action.
+3. Cancel must discard an unfinished operation. It is not the same as undo.
+4. Failed operations must not create history entries.
+5. Financial changes must be reversed and reapplied correctly.
+6. Financial ledger transactions must never be duplicated.
+7. A new committed action after undo must clear the redo history.
+8. Use a reasonable bounded history.
+9. Preserve object identities and assignments.
+10. Avoid partially restoring the world or financial state.
+
+Initially, history may be session-only if that is the safest design. Document this behavior clearly.
+
+---
+
+6. EMPLOYEES AND OFFICE LIFE
+
+Employees should make the office feel alive.
+
+Expand employee behavior and animation gradually.
+
+Examples:
+
+- Sitting at desks.
+- Typing.
+- Programming.
+- Designing and drawing.
+- Sound development.
+- Testing.
+- Research.
+- Conversations.
+- Walking between locations.
+- Taking breaks.
+- Celebrating successful releases.
+- Showing fatigue or frustration.
+
+Requirements:
+
+- Employee activities must correspond to their roles, skills, assignments, and current work.
+- Workstation assignments must remain consistent with furniture placement and room changes.
+- Employees must not continue using furniture that has been stored or sold.
+- Animation must be separate from the underlying simulation logic.
+- Visual activity must not directly modify gameplay outcomes.
+
+Employee management should eventually include:
+
+- Recruitment.
+- Training.
+- Skills and specializations.
+- Salaries and payroll.
+- Morale.
+- Fatigue.
+- Productivity.
+- Team organization.
+- Career progression.
+- Employee retention.
+
+Avoid creating complex employee systems that do not connect to actual gameplay.
+
+---
+
+7. VISUAL QUALITY, PIXEL ART, ANIMATIONS AND PARTICLES
+
+The visual presentation needs a significant refinement.
+
+The target is a polished pixel-art management game with smooth interactions and a coherent visual identity.
+
+Do not turn it into a generic SaaS dashboard.
+
+7.1 UI refinement
+
+Review and improve:
+
+- Main navigation.
+- Panels.
+- Buttons.
+- Menus.
+- Dialogs.
+- Reports.
+- Charts.
+- Notifications.
+- Financial indicators.
+- Construction interface.
+- Employee management.
+- Technology research.
+- Product development.
+
+Improve:
+
+- Spacing.
+- Alignment.
+- Proportions.
+- Typography.
+- Icons.
+- Visual hierarchy.
+- Contrast.
+- Readability.
+- Interaction feedback.
+- Consistency between screens.
+
+Use pixel-art visual language where appropriate.
+
+7.2 Smooth interactions
+
+Add restrained, polished transitions:
+
+- Hover feedback.
+- Focus feedback.
+- Button presses.
+- Panel transitions.
+- Menus opening and closing.
+- Construction previews.
+- Selection feedback.
+- Notifications.
+
+Avoid excessive animation.
+
+7.3 Pixel-art assets
+
+Maintain:
+
+- Consistent perspective.
+- Consistent scale.
+- Coherent color palettes.
+- Crisp pixel edges.
+- Appropriate lighting and shadows.
+- Consistent asset quality.
+
+Do not use blurry scaling or inconsistent art styles.
+
+7.4 Particles and environmental effects
+
+Add effects where they improve feedback and atmosphere.
+
+Examples:
+
+- Typing and screen activity.
+- Monitor glow.
+- Equipment status lights.
+- Research completion.
+- Construction placement.
+- Manufacturing sparks.
+- Product launch effects.
+- Subtle ambient office effects.
+
+Requirements:
+
+- Performance-conscious implementation.
+- Scalable effect quality.
+- Optional or reducible effects.
+- Reduced-motion support.
+- No simulation logic inside rendering effects.
+
+---
+
+8. RESPONSIVE DESIGN
+
+Mobile portrait must be a first-class supported experience.
+
+Do not simply compress the desktop interface.
+
+Support:
+
+- Desktop.
+- Tablet.
+- Mobile portrait.
+
+Test these target viewports:
+
+- 1920 × 1080.
+- 1366 × 768.
+- 768 × 1024.
+- 390 × 844.
+- 360 × 800.
+
+Requirements:
+
+- No unintended horizontal overflow.
+- No unreadable text.
+- No inaccessible primary actions.
+- No controls hidden behind the keyboard.
+- No nested scroll traps.
+- Clear separation between UI scrolling and office camera movement.
+- Appropriate touch targets.
+- Intentional layouts for smaller screens.
+
+Inspect the existing title screen and its "scrollIntoView" behavior.
+
+Do not remove useful desktop functionality to achieve mobile compatibility.
+
+---
+
+9. GAME DEVELOPMENT AND PUBLISHING
+
+The game studio must evolve into a deeper business simulation.
+
+Expand the existing systems for:
+
+- Game concepts.
+- Genres.
+- Platforms.
+- Team assignments.
+- Development phases.
+- Technology.
+- Game engines.
+- Quality.
+- Bugs.
+- Production costs.
+- Schedules.
+- Marketing.
+- Publishing.
+- Distribution.
+- Reviews.
+- Sales.
+- Revenue.
+- Post-launch support.
+
+The player should make meaningful decisions about:
+
+- Project scope.
+- Budget.
+- Team composition.
+- Technology.
+- Target audience.
+- Platform selection.
+- Release timing.
+- Marketing expenditure.
+- Publishing arrangements.
+
+Avoid reducing game development to a single progress bar.
+
+9.1 Publishing and distribution
+
+Build toward:
+
+- Internal publishing.
+- External publishing contracts.
+- Distribution agreements.
+- Physical distribution.
+- Digital distribution.
+- Platform fees.
+- Royalties.
+- Regional markets.
+- Marketing campaigns.
+- Publisher reputation.
+
+9.2 Competitors and market simulation
+
+Create a fictional but believable industry.
+
+Competitors should:
+
+- Develop products.
+- Release products.
+- Compete for market share.
+- Adopt technologies.
+- Respond to market trends.
+- Build reputations.
+- Expand their businesses.
+
+The market should respond to:
+
+- Product quality.
+- Pricing.
+- Timing.
+- Platform popularity.
+- Marketing.
+- Competition.
+- Consumer preferences.
+- Historical trends.
+
+Competitor behavior must be deterministic or appropriately seeded where necessary for reproducibility and testing.
+
+---
+
+10. HARDWARE RESEARCH AND MANUFACTURING
+
+This is a major future expansion.
+
+The company should eventually be able to design and manufacture:
+
+- Home consoles.
+- Handheld consoles.
+- Personal computers.
+- Gaming PCs.
+- CPUs.
+- GPUs.
+- Controllers.
+- Peripherals.
+- VR hardware.
+
+This must be a real product development system, not a preset selection followed by a progress bar.
+
+10.1 Product design
+
+Allow the player to make meaningful decisions about:
+
+- Product concept.
+- Target market.
+- Technical specifications.
+- Components.
+- Architecture.
+- Compatibility.
+- Performance.
+- Reliability.
+- Power consumption.
+- Heat management.
+- Manufacturing cost.
+- Industrial design.
+- Product features.
+
+10.2 Development process
+
+Support:
+
+1. Concept.
+2. Specifications.
+3. Component selection.
+4. Architecture.
+5. Prototypes.
+6. Testing.
+7. Revisions.
+8. Validation.
+9. Manufacturing preparation.
+10. Production.
+11. Quality control.
+12. Pricing.
+13. Marketing.
+14. Distribution.
+15. After-sales support.
+
+Include sourcing, suppliers, component availability, inventory, manufacturing capacity, defects, and warranty costs where appropriate.
+
+Visual product representations must correspond to the selected specifications.
+
+Generated images must not replace editable product definitions or technical data.
+
+Use original assets. Do not copy protected logos or proprietary product designs.
+
+Historical progression must govern component and technology availability.
+
+---
+
+11. ONLINE INFRASTRUCTURE AND LIVE SERVICES
+
+Expand the company into online services.
+
+The player should eventually be able to rent or own infrastructure.
+
+Relevant systems include:
+
+- Servers.
+- Regional infrastructure.
+- Capacity.
+- Concurrent users.
+- Bandwidth.
+- Storage.
+- Latency.
+- Uptime.
+- Reliability.
+- Maintenance.
+- Monitoring.
+- Outages.
+- Upgrades.
+- Scaling.
+- Operating costs.
+
+Support different types of online products:
+
+- Multiplayer games.
+- Competitive online games.
+- Persistent online worlds.
+- MMO and MMORPG games.
+- Mobile online games.
+- Android games.
+- Mobile live services.
+
+An MMO must require persistent-world infrastructure and substantial ongoing operational capacity.
+
+A mobile live-service game must involve:
+
+- Continuous updates.
+- Events.
+- Retention.
+- Customer support.
+- Ongoing development budgets.
+- Infrastructure costs.
+- Long-term operations.
+
+Launching a product must not mean that its business simulation ends.
+
+---
+
+12. COMPANY DIVISIONS
+
+As the company grows, allow the player to establish specialized divisions.
+
+Potential divisions:
+
+1. Game and software development.
+2. Hardware research and development.
+3. Hardware manufacturing.
+4. Publishing and distribution.
+5. Online infrastructure and server hosting.
+6. Mobile and live services.
+7. Research and innovation.
+
+These divisions must interact economically and technologically.
+
+Examples:
+
+- A proprietary console can host games developed by the company's studios.
+- An internal server division can support the company's online games and sell hosting services externally.
+- Hardware development can influence licensing, compatibility, and production costs.
+- Publishing can support external developers.
+- Research can provide technologies to multiple divisions.
+
+Do not implement all divisions at once. Establish a modular architecture that supports their eventual integration.
+
+---
+
+13. ECONOMY AND FINANCIAL INTEGRITY
+
+All business systems must use a coherent financial model.
+
+Maintain reliable handling of:
+
+- Cash.
+- Revenue.
+- Expenses.
+- Salaries.
+- Rent.
+- Equipment purchases.
+- Furniture purchases and sales.
+- Construction costs.
+- Research budgets.
+- Manufacturing costs.
+- Marketing.
+- Infrastructure.
+- Royalties.
+- Taxes or other applicable operating costs.
+
+Requirements:
+
+- Transactions must be recorded exactly once.
+- Failed actions must not charge the company.
+- Undo/redo must not duplicate financial entries.
+- Save/load must preserve financial integrity.
+- Financial calculations must be tested, including small balances and edge cases.
+- Do not silently discard or rewrite existing financial history.
+
+Use the existing ledger architecture where appropriate rather than creating competing financial systems.
+
+---
+
+14. SAVE SYSTEM AND DATA SAFETY
+
+The save system is critical.
+
+Every new persistent feature must integrate correctly with serialization, hydration, and migration.
+
+Requirements:
+
+- Preserve existing saves.
+- Add safe defaults for new fields.
+- Maintain stable object IDs.
+- Prevent duplicate IDs.
+- Restore simulation counters correctly.
+- Validate missing or malformed optional data.
+- Avoid silently losing existing state.
+- Test older saves.
+- Test new saves.
+- Test round-trip save/load.
+- Keep database versioning and save schema versioning distinct where both exist.
+
+Never perform destructive migration experiments on the player's real save data.
+
+Use disposable test data.
+
+---
+
+15. ARCHITECTURE AND ENGINEERING PRINCIPLES
+
+Follow the architecture already established in the repository unless inspection demonstrates a concrete reason to change it.
+
+General principles:
+
+- Keep simulation logic separate from rendering.
+- Keep UI components focused.
+- Use reusable systems rather than duplicated logic.
+- Prefer data-driven catalogs and configuration.
+- Maintain clear type definitions.
+- Avoid unnecessary dependencies.
+- Avoid giant components and monolithic files.
+- Avoid hidden side effects.
+- Use stable IDs.
+- Validate state transitions.
+- Preserve backward compatibility.
+- Keep performance in mind as the simulation grows.
+
+Do not introduce speculative abstractions without a practical use.
+
+Do not rewrite working systems simply because a different architecture is preferred.
+
+If an architectural change is necessary, explain the problem, implement the smallest safe correction, and update documentation.
+
+---
+
+16. DEVELOPMENT ROADMAP AND IMPLEMENTATION ORDER
+
+Follow this sequence.
+
+Phase 0 — Foundation and reliability
+
+Inspect and stabilize:
+
+- Project architecture.
+- Simulation state.
+- Save/load.
+- ID generation and synchronization.
+- Financial consistency.
+- Existing systems.
+- Regression tests.
+- Documentation.
+- Build and test workflow.
+
+Verify existing work before changing it.
+
+Phase 1 — Responsive usability
+
+Improve the interface for desktop, tablet, and mobile.
+
+Correct layout problems and interaction issues.
+
+Phase 2 — Office construction
+
+Implement:
+
+1. Persistent furniture inventory.
+2. Store, retrieve, and sell actions.
+3. Room drawing.
+4. Room editing and resizing.
+5. Construction materials.
+6. Construction undo/redo.
+
+These systems must work together.
+
+Phase 3 — Visual refinement and office life
+
+Implement:
+
+1. UI refinement.
+2. Pixel-art consistency.
+3. Employee animations.
+4. Equipment and environmental effects.
+5. Particles and feedback.
+6. Performance and reduced-motion options.
+
+Phase 4 — Deeper studio operations
+
+Expand:
+
+1. Game development.
+2. Team management.
+3. Technology research.
+4. Marketing.
+5. Publishing.
+6. Distribution.
+7. Market simulation.
+8. Competitors.
+
+Phase 5 — Hardware business
+
+Build the product design, research, prototyping, manufacturing, and distribution systems.
+
+Phase 6 — Online infrastructure
+
+Build server operations, multiplayer infrastructure, persistent worlds, mobile services, and live-service economics.
+
+Phase 7 — Company expansion
+
+Build interconnected company divisions and long-term corporate management.
+
+You may identify smaller technical prerequisites and implement them when necessary. Do not skip the overall sequence without a clear architectural or gameplay reason.
+
+---
+
+17. TESTING AND ACCEPTANCE REQUIREMENTS
+
+Every implementation stage must include appropriate tests.
+
+At minimum, test:
+
+Furniture
+
+- Store an item without a refund.
+- Retrieve without another purchase.
+- Failed retrieval preserves ownership.
+- Sell applies the correct refund.
+- Sale is recorded once.
+- Duplicate items cannot be created.
+- Employee assignments remain valid.
+- Inventory survives save/load.
+
+Rooms
+
+- Create valid rooms.
+- Reject invalid geometry.
+- Resize safely.
+- Preserve or safely reassign furniture.
+- Preserve employee assignments where possible.
+- Save and restore room state.
+
+Undo/redo
+
+- Undo restores the previous state.
+- Redo reapplies the action.
+- Financial entries remain consistent.
+- Failed actions create no history.
+- New actions after undo clear redo.
+- Object IDs and assignments remain correct.
+
+Responsive UI
+
+- Inspect all specified viewport sizes.
+- Check horizontal overflow.
+- Check keyboard behavior.
+- Check touch accessibility.
+- Check office camera controls.
+
+Simulation
+
+- Verify economic transactions.
+- Verify save/load.
+- Verify historical availability.
+- Verify progression.
+- Verify employee and workstation consistency.
+
+Run the repository's actual test and build commands. Do not invent test results.
+
+If a test cannot run, report why and do not claim it passed.
+
+---
+
+18. GIT AND CHANGE MANAGEMENT
+
+Work directly on "main".
+
+Before each implementation stage:
+
+1. Check the current branch.
+2. Check the working tree.
+3. Inspect recent commits.
+4. Read relevant implementation files.
+5. Identify dependencies and existing behavior.
+6. Define the exact scope.
+
+During implementation:
+
+- Preserve unrelated changes.
+- Do not overwrite unreviewed work.
+- Do not reset the repository.
+- Do not force-push.
+- Do not rewrite history.
+- Do not delete files without a clear technical reason.
+- Do not create branches or replacement repositories.
+
+After each coherent stage:
+
+1. Run relevant tests.
+2. Run the production build.
+3. Inspect the complete diff.
+4. Check for accidental changes.
+5. Commit the verified stage directly to "main".
+6. Confirm the commit hash.
+7. Confirm the final working-tree status.
+
+Use clear commit messages, for example:
+
+- "feat(construction): add persistent furniture inventory"
+- "feat(construction): implement room drawing and editing"
+- "feat(construction): add construction undo and redo"
+- "feat(ui): improve responsive layouts"
+- "feat(office): add employee activity animations"
+
+These are examples, not mandatory names.
+
+Never claim a commit exists unless Git confirms it.
+
+---
+
+19. DOCUMENTATION
+
+Keep the following project documents accurate and synchronized with implementation:
+
+- "README.md"
+- "ARCHITECTURE.md"
+- "docs/PROJECT_VISION_AND_ROADMAP.md"
+- "docs/GOOGLE_AI_STUDIO_AGENT_GUIDE.md"
+
+Update or add focused technical documentation when a new system requires it.
+
+Documentation must distinguish:
+
+- Implemented.
+- Partially implemented.
+- Planned.
+- Known limitations.
+
+Do not mark planned features as complete.
+
+Document important decisions, save migrations, system dependencies, and testing procedures.
+
+---
+
+20. EXECUTION RULES
+
+You have authorization to proceed without asking for approval for every routine implementation decision.
+
+Use sensible engineering judgment.
+
+When requirements are ambiguous:
+
+- Inspect existing behavior.
+- Prefer consistency with established systems.
+- Choose the simplest design that supports the product vision.
+- Document important assumptions.
+
+Stop and report only when:
+
+- A change risks irreversible data loss.
+- Existing architecture makes the requested behavior unsafe.
+- A critical requirement cannot be satisfied without a major redesign.
+- The repository or connection is unavailable.
+- A test exposes a serious regression that cannot safely be corrected.
+
+Do not use uncertainty as a reason to stop ordinary implementation work.
+
+Do not replace implementation with a long proposal.
+
+Do not attempt to build all future systems simultaneously.
+
+Do not leave incomplete features appearing fully functional.
+
+Maintain a playable, stable game after each committed stage.
+
+---
+
+21. REQUIRED FIRST ACTION
+
+Start by inspecting the current repository state on "main".
+
+Verify whether the latest commit is still:
+
+"571400cfbe71ad682013060f1ede8e7de3448f9a"
+
+Inspect the documentation and actual implementation. Check the existing tests, build scripts, save architecture, office construction, furniture catalog, assignments, and financial transactions.
+
+Then:
+
+1. Identify what has already been completed.
+2. Identify what is incomplete or missing.
+3. Correct any critical foundation problems discovered.
+4. Begin Phase 1 or Phase 2 according to the actual repository state.
+5. Prioritize the complete office construction foundation, starting with persistent furniture inventory.
+6. Continue through the roadmap in coherent stages.
+7. Test and commit completed stages directly to "main".
+
+Do not repeat completed work.
+
+Do not merely produce an audit report and wait.
+
+---
+
+22. FINAL REPORT AFTER EACH STAGE
+
+At the end of each completed stage, provide:
+
+Stage completed
+
+- What was implemented.
+- What gameplay behavior changed.
+
+Files changed
+
+- Exact file paths.
+- Brief description of each important change.
+
+Verification
+
+- Tests executed and their actual results.
+- Production build result.
+- Any tests not executed and why.
+
+Git
+
+- Branch.
+- Commit hash.
+- Commit message.
+- Final working-tree status.
+
+Remaining work
+
+- Incomplete parts of the current stage.
+- Known limitations.
+- Next roadmap stage.
+
+Keep the report factual and concise.
+
+---
+
+FINAL INSTRUCTION
+
+Build Studio Tycoon as a coherent, polished, historically grounded business simulation.
+
+The full roadmap above is the target. Work toward it progressively, protect the existing project, and make every completed stage genuinely functional.
+
+Begin inspecting and implementing now. Do not stop at planning.
