@@ -6,3 +6,4 @@ export * from './project';
 export * from './economy';
 export * from './market';
 export * from './save';
+export * from './dev';

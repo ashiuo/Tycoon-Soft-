@@ -15,18 +15,18 @@ export const ReleaseModal: React.FC<ReleaseModalProps> = ({ game, onClose }) => 
   const pub = PUBLISHER_OFFERS.find((p) => p.id === game.publisherId);
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-3 sm:p-4">
-      <div className="w-full max-w-lg max-h-[calc(100dvh-1.5rem)] bg-[#151c27] border border-[#2d394e] rounded-lg flex flex-col overflow-hidden">
-        <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-[#242e3f] shrink-0">
+    <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-3 sm:p-4">
+      <div className="w-full max-w-lg max-h-[calc(100dvh-1.5rem)] pixel-panel flex flex-col overflow-hidden">
+        <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b-2 border-[#232e42] shrink-0">
           <div className="flex items-center gap-2 text-amber-400">
-            <Award className="w-4 h-4" />
-            <h2 className="font-display text-base font-semibold text-white">Game Shipped!</h2>
+            <Award className="w-4 h-4 shrink-0" />
+            <h2 className="font-pixel text-sm sm:text-base font-bold text-white">Game Shipped!</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close release modal"
-            className="p-1.5 text-slate-400 hover:text-white cursor-pointer"
+            className="min-h-[38px] min-w-[38px] flex items-center justify-center text-slate-400 hover:text-white cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -45,7 +45,7 @@ export const ReleaseModal: React.FC<ReleaseModalProps> = ({ game, onClose }) => 
               </div>
             </div>
 
-            <div className="bg-[#0f141c] border border-[#2a3447] rounded px-3.5 py-2 text-center font-mono-tabular shrink-0">
+            <div className="pixel-inset px-3.5 py-2 text-center font-mono-tabular shrink-0">
               <div className="text-[10px] text-slate-400">Avg Review</div>
               <div
                 className={`text-xl font-bold ${
@@ -61,7 +61,7 @@ export const ReleaseModal: React.FC<ReleaseModalProps> = ({ game, onClose }) => 
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 text-xs font-mono-tabular bg-[#0f141c] border border-[#242e3f] p-3 rounded">
+          <div className="grid grid-cols-3 gap-2 text-xs font-mono-tabular pixel-inset p-3">
             <div>
               <div className="text-slate-400 text-[11px]">Build Quality</div>
               <div className="text-white font-semibold">{game.qualityScore}/100</div>
@@ -88,7 +88,7 @@ export const ReleaseModal: React.FC<ReleaseModalProps> = ({ game, onClose }) => 
             {game.reviews.map((rev) => (
               <div
                 key={rev.outlet}
-                className="bg-[#0f141c] border border-[#242e3f] rounded p-2.5 text-xs space-y-1"
+                className="pixel-inset p-2.5 text-xs space-y-1"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-slate-200">{rev.outlet}</span>
@@ -104,7 +104,7 @@ export const ReleaseModal: React.FC<ReleaseModalProps> = ({ game, onClose }) => 
           <button
             type="button"
             onClick={onClose}
-            className="w-full min-h-[42px] py-2.5 bg-[#e07a38] hover:bg-[#ea8748] text-slate-950 font-semibold text-xs rounded cursor-pointer"
+            className="pixel-btn w-full min-h-[44px] py-2.5 bg-[#e07a38] hover:bg-[#ea8748] border-2 border-[#f59e0b] text-slate-950 font-semibold text-xs cursor-pointer"
           >
             Continue Managing Studio
           </button>

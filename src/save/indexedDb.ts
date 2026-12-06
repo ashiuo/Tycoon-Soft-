@@ -1,5 +1,6 @@
 import {
   CompetitorCompany,
+  DEV_SANDBOX_SLOT_ID,
   DevTeam,
   Employee,
   GameProject,
@@ -180,6 +181,8 @@ export function migrateSaveState(rawState: GameState): GameState {
   const migrated: GameState = {
     ...rawState,
     version: SAVE_SCHEMA_VERSION,
+    devOverrides:
+      rawState.slotId === DEV_SANDBOX_SLOT_ID ? rawState.devOverrides : undefined,
     office: {
       ...rawOffice,
       tiles: nextTiles,
@@ -227,6 +230,7 @@ export async function saveGameToSlot(slotId: string, state: GameState): Promise<
   const normalizedState: GameState = {
     ...state,
     slotId,
+    devOverrides: isDevSandboxSlot(slotId) ? state.devOverrides : undefined,
     version: SAVE_SCHEMA_VERSION,
     lastPlayedAt: Date.now(),
   };
@@ -266,7 +270,11 @@ export async function loadGameFromSlot(slotId: string): Promise<GameState | null
   });
 }
 
-export async function listSaveSlots(): Promise<SaveSlotMeta[]> {
+export function isDevSandboxSlot(slotId: string): boolean {
+  return slotId === DEV_SANDBOX_SLOT_ID;
+}
+
+export async function listSaveSlots(includeSandbox = false): Promise<SaveSlotMeta[]> {
   const db = await openSaveDatabase();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readonly');
@@ -277,6 +285,7 @@ export async function listSaveSlots(): Promise<SaveSlotMeta[]> {
       const metas = records
         .filter(validateSaveRecord)
         .map((r) => r.meta)
+        .filter((m) => includeSandbox || !isDevSandboxSlot(m.slotId))
         .sort((a, b) => b.savedAt - a.savedAt);
       resolve(metas);
     };
@@ -295,4 +304,8 @@ export async function deleteSaveSlot(slotId: string): Promise<void> {
     req.onerror = () => reject(req.error ?? new Error('Failed to delete save slot'));
     tx.oncomplete = () => db.close();
   });
+}
+
+export async function resetDevSandboxSlot(): Promise<void> {
+  await deleteSaveSlot(DEV_SANDBOX_SLOT_ID);
 }

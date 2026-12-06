@@ -31,23 +31,29 @@ export function getEraForYear(year: number): HistoricalEra {
   return HISTORICAL_ERAS[HISTORICAL_ERAS.length - 1];
 }
 
-export function getAvailablePlatforms(year: number): PlatformDef[] {
+export function getAvailablePlatforms(year: number, bypassEra = false): PlatformDef[] {
+  if (bypassEra) return [...PLATFORMS];
   return PLATFORMS.filter(
     (p) => p.releaseYear <= year && (p.retireYear === null || p.retireYear >= year)
   );
 }
 
-export function getTechnologiesForYear(year: number): TechnologyDef[] {
+export function getTechnologiesForYear(year: number, bypassEra = false): TechnologyDef[] {
+  if (bypassEra) return [...TECHNOLOGIES];
   return TECHNOLOGIES.filter((t) => t.availableYear <= year);
 }
 
-export function getResearchableTechnologies(year: number, unlockedTechIds: string[]): TechnologyDef[] {
+export function getResearchableTechnologies(
+  year: number,
+  unlockedTechIds: string[],
+  bypassEra = false
+): TechnologyDef[] {
   const unlockedSet = new Set(unlockedTechIds);
   return TECHNOLOGIES.filter(
     (t) =>
-      t.availableYear <= year &&
+      (bypassEra || t.availableYear <= year) &&
       !unlockedSet.has(t.id) &&
-      t.prerequisites.every((req) => unlockedSet.has(req))
+      (bypassEra || t.prerequisites.every((req) => unlockedSet.has(req)))
   );
 }
 
@@ -57,42 +63,84 @@ export function getInitialUnlockedTechs(startYear: number): string[] {
   return TECHNOLOGIES.filter((t) => t.availableYear <= startYear - 4).map((t) => t.id);
 }
 
-export function getAvailableFeatures(year: number, unlockedTechIds: string[]): GameFeatureDef[] {
+export function getAvailableFeatures(
+  year: number,
+  unlockedTechIds: string[],
+  bypassEra = false
+): GameFeatureDef[] {
+  if (bypassEra) return [...GAME_FEATURES];
   const unlocked = new Set(unlockedTechIds);
   return GAME_FEATURES.filter(
     (f) => f.availableYear <= year && (!f.requiredTechId || unlocked.has(f.requiredTechId))
   );
 }
 
-export function getAvailableMarketingChannels(year: number): MarketingChannelDef[] {
+export function getAvailableMarketingChannels(
+  year: number,
+  bypassEra = false
+): MarketingChannelDef[] {
+  if (bypassEra) return [...MARKETING_CHANNELS];
   return MARKETING_CHANNELS.filter((c) => c.availableYear <= year);
 }
 
-export function getAvailableDistributionChannels(year: number): DistributionChannelDef[] {
+export function getAvailableDistributionChannels(
+  year: number,
+  bypassEra = false
+): DistributionChannelDef[] {
+  if (bypassEra) return [...DISTRIBUTION_CHANNELS];
   return DISTRIBUTION_CHANNELS.filter((d) => d.availableYear <= year);
 }
 
-export function getAvailablePublisherOffers(year: number, reputation: number): PublisherOfferDef[] {
+export function getAvailablePublisherOffers(
+  year: number,
+  reputation: number,
+  bypassEra = false
+): PublisherOfferDef[] {
+  if (bypassEra) return [...PUBLISHER_OFFERS];
   return PUBLISHER_OFFERS.filter(
     (p) => p.availableYear <= year && reputation >= p.minReputation
   );
 }
 
-export function getAvailableFurniture(year: number): FurnitureCatalogItem[] {
+export function getAvailableFurniture(year: number, bypassEra = false): FurnitureCatalogItem[] {
+  if (bypassEra) return [...FURNITURE_CATALOG];
   return FURNITURE_CATALOG.filter((f) => f.availableYear <= year);
 }
 
-export function getAvailableFloors(year: number): FloorCatalogItem[] {
+export function getAvailableFloors(year: number, bypassEra = false): FloorCatalogItem[] {
+  if (bypassEra) return [...FLOOR_CATALOG];
   return FLOOR_CATALOG.filter((f) => f.availableYear <= year);
 }
 
-export function getAvailableWallMaterials(year: number): WallMaterialCatalogItem[] {
+export function getAvailableWallMaterials(
+  year: number,
+  bypassEra = false
+): WallMaterialCatalogItem[] {
+  if (bypassEra) return [...WALL_CATALOG];
   return WALL_CATALOG.filter((w) => w.availableYear <= year);
 }
 
-export function getAvailableEngines(year: number, studioEngines: GameEngineDef[]): GameEngineDef[] {
-  const licensed = LICENSED_ENGINES.filter((e) => e.availableYear <= year);
-  return [...studioEngines, ...licensed];
+export function getAvailableEngines(
+  year: number,
+  studioEngines: GameEngineDef[],
+  bypassEra = false
+): GameEngineDef[] {
+  const licensed = bypassEra
+    ? LICENSED_ENGINES
+    : LICENSED_ENGINES.filter((e) => e.availableYear <= year);
+  const combined = [...studioEngines, ...licensed];
+  const seen = new Set<string>();
+  return combined.filter((eng) => {
+    if (seen.has(eng.id)) return false;
+    seen.add(eng.id);
+    return true;
+  });
+}
+
+export function getMaxProprietaryEngineTier(unlockedTechIds: string[]): number {
+  if (unlockedTechIds.includes('tech_engine_arch_3')) return 5;
+  if (unlockedTechIds.includes('tech_engine_arch_2')) return 4;
+  return 3;
 }
 
 export function getEraDeviceVisualTier(year: number): 'retro_crt' | 'beige_tower' | 'flat_lcd' | 'modern_dual' {

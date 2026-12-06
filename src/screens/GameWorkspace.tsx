@@ -11,29 +11,74 @@ import {
   Play,
   Redo2,
   Save,
+  SlidersHorizontal,
   TrendingUp,
   Trophy,
   Undo2,
   Users,
   Volume2,
   VolumeX,
+  Wrench,
   X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
 import { sfx } from '../audio/sfx';
-import { BuildToolMode, OfficeCanvas, RoomDragRect } from '../canvas/OfficeCanvas';
+import {
+  BuildToolMode,
+  CanvasParticleTrigger,
+  CanvasTelemetrySample,
+  OfficeCanvas,
+  RoomDragRect,
+} from '../canvas/OfficeCanvas';
 import { InspectorCard } from '../components/modals/InspectorCard';
 import { ReleaseModal } from '../components/modals/ReleaseModal';
 import { SaveLoadModal } from '../components/modals/SaveLoadModal';
 import { BuildPanel } from '../components/panels/BuildPanel';
+import { DevGodModePanel, DevTelemetrySnapshot } from '../components/panels/DevGodModePanel';
 import { FinancePanel } from '../components/panels/FinancePanel';
 import { GamesCatalogPanel } from '../components/panels/GamesCatalogPanel';
 import { MarketPanel } from '../components/panels/MarketPanel';
 import { ProjectsPanel } from '../components/panels/ProjectsPanel';
 import { ResearchPanel } from '../components/panels/ResearchPanel';
 import { StaffPanel } from '../components/panels/StaffPanel';
-import { saveGameToSlot } from '../save/indexedDb';
+import { isDevSandboxSlot, resetDevSandboxSlot, saveGameToSlot } from '../save/indexedDb';
+import {
+  cloneStateForDevSandbox,
+  createFreshDevSandbox,
+  devAddFurnitureToInventory,
+  devAdjustCash,
+  devAdvanceDays,
+  devAdvanceProjectStage,
+  devClearAllOverrides,
+  devCompleteActiveResearch,
+  devCompleteProjectImmediately,
+  devCreateTestProject,
+  devExpandStudioRing,
+  devGenerateCandidates,
+  devGenerateTestRelease,
+  devHireInstantEmployee,
+  devInjectMarketEvent,
+  devJumpToHistoricalYear,
+  devModifyProjectStats,
+  devReassignEmployeeWorkstation,
+  devRemoveEmployee,
+  devRemoveSelectedFurniture,
+  devResetOfficeLayout,
+  devSetActiveResearchProgress,
+  devSetCash,
+  devSetExactDate,
+  devSetFans,
+  devSetMarketTrends,
+  devSetReputation,
+  devSpawnFurnitureOnGrid,
+  devTriggerWeeklyMarketAndSales,
+  devUnlockAllEngines,
+  devUnlockAllTechs,
+  devUnlockTech,
+  devUpdateEmployeeStats,
+  devUpdateOverrides,
+} from '../simulation/dev/godModeActions';
 import { stepEmployeesAnimation } from '../simulation/employees/employeeSystem';
 import {
   actionApplyFloorToRoom,
@@ -84,21 +129,61 @@ import {
 import { CreateProjectInput, getProjectOverallProgress } from '../simulation/projects/projectSystem';
 import { formatSimDate } from '../simulation/time/clock';
 import {
+  DEFAULT_VISUAL_SETTINGS,
+  DevRuntimeOverrides,
   Direction,
   EmployeeSkills,
+  EmployeeSpecialization,
   FloorType,
+  FurnitureType,
   GameSpeed,
   GameState,
+  GenreId,
+  IndustryEvent,
   MarketingChannelId,
+  Profession,
   RecruitmentCandidate,
+  ReducedMotionPreference,
   ReleasedGame,
   RoomType,
   TeamTaskKind,
   TeamWorkloadMode,
+  VisualEffectIntensity,
+  VisualSettings,
   WallMaterialType,
 } from '../types';
 
-type DrawerTab = 'build' | 'staff' | 'projects' | 'research' | 'market' | 'finance' | 'games' | null;
+type DrawerTab = 'build' | 'staff' | 'projects' | 'research' | 'market' | 'finance' | 'games' | 'dev' | null;
+
+const VISUAL_SETTINGS_STORAGE_KEY = 'studio_tycoon_visual_settings';
+
+function loadInitialVisualSettings(): VisualSettings {
+  if (typeof window === 'undefined') return DEFAULT_VISUAL_SETTINGS;
+  try {
+    const raw = window.localStorage.getItem(VISUAL_SETTINGS_STORAGE_KEY);
+    if (!raw) return DEFAULT_VISUAL_SETTINGS;
+    const parsed = JSON.parse(raw) as Partial<VisualSettings>;
+    return {
+      animationsEnabled:
+        typeof parsed.animationsEnabled === 'boolean'
+          ? parsed.animationsEnabled
+          : DEFAULT_VISUAL_SETTINGS.animationsEnabled,
+      particlesEnabled:
+        typeof parsed.particlesEnabled === 'boolean'
+          ? parsed.particlesEnabled
+          : DEFAULT_VISUAL_SETTINGS.particlesEnabled,
+      effectIntensity: parsed.effectIntensity ?? DEFAULT_VISUAL_SETTINGS.effectIntensity,
+      reducedMotion: parsed.reducedMotion ?? DEFAULT_VISUAL_SETTINGS.reducedMotion,
+    };
+  } catch {
+    return DEFAULT_VISUAL_SETTINGS;
+  }
+}
+
+function isDevFeaturePermitted(): boolean {
+  const envFlag = (import.meta.env as Record<string, string | boolean | undefined>).VITE_ENABLE_DEV_GOD_MODE;
+  return Boolean(import.meta.env.DEV || envFlag === 'true' || envFlag === true);
+}
 
 interface GameWorkspaceProps {
   initialState: GameState;
@@ -111,6 +196,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
   onLoadSlot,
   onReturnToTitle,
 }) => {
+  const devPermitted = isDevFeaturePermitted();
   const [gameState, setGameState] = useState<GameState>(initialState);
   const [constructionHistory, setConstructionHistory] = useState<ConstructionHistoryState>(() =>
     createEmptyConstructionHistory()
@@ -125,12 +211,59 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string | null>(null);
   const [selectedFurnitureId, setSelectedFurnitureId] = useState<string | null>(null);
   const [showSaveModal, setShowSaveModal] = useState(false);
+  const [showDisplayPopover, setShowDisplayPopover] = useState(false);
   const [releasedPopup, setReleasedPopup] = useState<ReleasedGame | null>(null);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
 
+  const [visualSettings, setVisualSettings] = useState<VisualSettings>(loadInitialVisualSettings);
+  const [celebrateUntilMs, setCelebrateUntilMs] = useState(0);
+  const [particleTrigger, setParticleTrigger] = useState<CanvasParticleTrigger | null>(null);
+  const particleSeqRef = useRef(0);
+  const lastSimTickMsRef = useRef(0);
+  const [telemetry, setTelemetry] = useState<DevTelemetrySnapshot>(() => ({
+    fps: 60,
+    frameMs: 16.7,
+    lastSimTickMs: 0,
+    particleCount: 0,
+    viewportWidth: typeof window !== 'undefined' ? window.innerWidth : 1280,
+    viewportHeight: typeof window !== 'undefined' ? window.innerHeight : 720,
+  }));
+
+  const [devModeUnlocked, setDevModeUnlocked] = useState<boolean>(() => {
+    if (isDevSandboxSlot(initialState.slotId)) return true;
+    if (devPermitted && typeof window !== 'undefined') {
+      return new URLSearchParams(window.location.search).get('dev') === '1';
+    }
+    return false;
+  });
+
   const gameStateRef = useRef(gameState);
   gameStateRef.current = gameState;
+
+  const hasActiveOverrides = Boolean(
+    gameState.devOverrides && Object.values(gameState.devOverrides).some(Boolean)
+  );
+  const devModeActive = devModeUnlocked || isDevSandboxSlot(gameState.slotId) || hasActiveOverrides;
+
+  const emitParticleTrigger = useCallback((kind: 'dust' | 'celebrate', x: number, y: number) => {
+    particleSeqRef.current += 1;
+    setParticleTrigger({ kind, x, y, seq: particleSeqRef.current });
+    if (kind === 'celebrate') {
+      setCelebrateUntilMs(performance.now() + 4500);
+    }
+  }, []);
+
+  const updateVisualSettings = useCallback((next: VisualSettings) => {
+    setVisualSettings(next);
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(VISUAL_SETTINGS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+  }, []);
 
   const toastTimerRef = useRef<number | null>(null);
   const notify = useCallback((msg: string) => {
@@ -148,7 +281,32 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
   useEffect(() => {
     setGameState(initialState);
     setConstructionHistory(createEmptyConstructionHistory());
+    if (isDevSandboxSlot(initialState.slotId)) {
+      setDevModeUnlocked(true);
+    }
   }, [initialState]);
+
+  useEffect(() => {
+    const onResize = () => {
+      setTelemetry((prev) => ({
+        ...prev,
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+      }));
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const handleTelemetrySample = useCallback((sample: CanvasTelemetrySample) => {
+    setTelemetry((prev) => ({
+      ...prev,
+      fps: sample.fps,
+      frameMs: sample.frameMs,
+      particleCount: sample.particleCount,
+      lastSimTickMs: lastSimTickMsRef.current,
+    }));
+  }, []);
 
   useEffect(() => {
     if (speed === 0 || gameState.finance.isBankrupt) return;
@@ -156,7 +314,9 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
     const intervalMs = speed === 1 ? 700 : speed === 2 ? 320 : 140;
     const timer = window.setInterval(() => {
       setGameState((prev) => {
+        const t0 = performance.now();
         const res = tickSimulationDay(prev);
+        lastSimTickMsRef.current = Number((performance.now() - t0).toFixed(2));
         if (res.events.length > 0) {
           const important = res.events.find(
             (e) =>
@@ -167,7 +327,13 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
           );
           if (important) {
             notify(important.message);
-            if (important.type === 'project_ready') sfx.fanfare();
+            if (important.type === 'project_ready') {
+              sfx.fanfare();
+            }
+            if (important.type === 'research_complete') {
+              sfx.fanfare();
+              emitParticleTrigger('celebrate', Math.floor(prev.office.width / 2), Math.floor(prev.office.height / 2));
+            }
           }
         }
         return res.state;
@@ -175,7 +341,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
     }, intervalMs);
 
     return () => window.clearInterval(timer);
-  }, [speed, gameState.finance.isBankrupt, notify]);
+  }, [speed, gameState.finance.isBankrupt, notify, emitParticleTrigger]);
 
   useEffect(() => {
     if (speed === 0) return;
@@ -192,10 +358,16 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
   useEffect(() => {
     const auto = window.setInterval(() => {
       const current = gameStateRef.current;
+      const overridesPresent = Boolean(
+        current.devOverrides && Object.values(current.devOverrides).some(Boolean)
+      );
+      if (!isDevSandboxSlot(current.slotId) && (devModeUnlocked || overridesPresent)) {
+        return;
+      }
       saveGameToSlot(current.slotId, current).catch(() => {});
     }, 45000);
     return () => window.clearInterval(auto);
-  }, []);
+  }, [devModeUnlocked]);
 
   const commitConstruction = useCallback(
     (label: string, prevState: GameState, nextState: GameState) => {
@@ -241,6 +413,22 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
       ) {
         return;
       }
+      if (devPermitted && (e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'd') {
+        e.preventDefault();
+        setDevModeUnlocked((prev) => {
+          const next = !prev;
+          if (next) {
+            setActiveDrawer('dev');
+            notify('Developer God Mode enabled (use Sandbox for isolated testing).');
+          } else {
+            setActiveDrawer((curr) => (curr === 'dev' ? null : curr));
+            setGameState((gs) => devClearAllOverrides(gs));
+            notify('Developer Mode closed.');
+          }
+          return next;
+        });
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         if (e.shiftKey) handleRedo();
@@ -251,7 +439,8 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
       } else if (e.key === 'r' || e.key === 'R') {
         setRotation((r) => ((r + 1) % 4) as Direction);
       } else if (e.key === 'Escape') {
-        if (tool.kind !== 'select') setTool({ kind: 'select' });
+        if (showDisplayPopover) setShowDisplayPopover(false);
+        else if (tool.kind !== 'select') setTool({ kind: 'select' });
         else setActiveDrawer(null);
       } else if (e.key === ' ') {
         e.preventDefault();
@@ -260,7 +449,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [tool.kind, handleUndo, handleRedo]);
+  }, [tool.kind, handleUndo, handleRedo, devPermitted, notify, showDisplayPopover]);
 
   const handleTileAction = (x: number, y: number) => {
     if (tool.kind === 'structure') {
@@ -270,6 +459,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
         notify(res.error);
       } else {
         sfx.place();
+        emitParticleTrigger('dust', x, y);
         commitConstruction(`Structure: ${tool.structure}`, gameState, res.state);
       }
     } else if (tool.kind === 'floor') {
@@ -279,6 +469,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
         notify(res.error);
       } else if (res.state !== gameState) {
         sfx.place();
+        emitParticleTrigger('dust', x, y);
         commitConstruction(`Floor: ${tool.floor}`, gameState, res.state);
       }
     } else if (tool.kind === 'wall_material') {
@@ -288,6 +479,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
         notify(res.error);
       } else {
         sfx.place();
+        emitParticleTrigger('dust', x, y);
         commitConstruction(`Wall finish: ${tool.wallMaterial}`, gameState, res.state);
       }
     } else if (tool.kind === 'room') {
@@ -303,6 +495,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
         notify(res.error);
       } else {
         sfx.place();
+        emitParticleTrigger('dust', x, y);
         commitConstruction('Expand studio floor', gameState, res.state);
       }
     } else if (tool.kind === 'furniture') {
@@ -312,6 +505,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
         notify(res.error);
       } else {
         sfx.place();
+        emitParticleTrigger('dust', x, y);
         commitConstruction(`Place ${tool.furnitureType}`, gameState, res.state);
       }
     } else if (tool.kind === 'retrieve_furniture') {
@@ -321,6 +515,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
         notify(res.error);
       } else {
         sfx.place();
+        emitParticleTrigger('dust', x, y);
         commitConstruction(`Retrieve ${tool.furnitureType}`, gameState, res.state);
         setTool({ kind: 'select' });
         notify('Placed item from inventory');
@@ -332,6 +527,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
         notify(res.error);
       } else {
         sfx.place();
+        emitParticleTrigger('dust', x, y);
         commitConstruction('Move furniture', gameState, res.state);
         setTool({ kind: 'select' });
       }
@@ -344,6 +540,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
           notify(res.error);
         } else {
           sfx.click();
+          emitParticleTrigger('dust', x, y);
           commitConstruction('Store furniture', gameState, res.state);
           notify('Stored furniture in inventory');
         }
@@ -352,12 +549,15 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
       const target = gameState.office.furniture.find((f) => f.x === x && f.y === y);
       if (target) {
         sfx.cash();
+        emitParticleTrigger('dust', x, y);
         commitConstruction('Sell furniture', gameState, actionSellFurniture(gameState, target.id));
       }
     }
   };
 
   const handleRoomDragComplete = (rect: RoomDragRect) => {
+    const cx = Math.round((rect.x1 + rect.x2) / 2);
+    const cy = Math.round((rect.y1 + rect.y2) / 2);
     if (tool.kind === 'draw_room') {
       const res = actionCreateRoomZone(
         gameState,
@@ -372,6 +572,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
         notify(res.error);
       } else {
         sfx.place();
+        emitParticleTrigger('dust', cx, cy);
         commitConstruction(`Create ${tool.roomType} room`, gameState, res.state);
         notify('Room created');
       }
@@ -391,6 +592,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
         notify(res.error);
       } else {
         sfx.place();
+        emitParticleTrigger('dust', cx, cy);
         commitConstruction(`Build walled ${tool.roomType} room`, gameState, res.state);
         notify('Walled room built');
       }
@@ -408,6 +610,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
         notify(res.error);
       } else {
         sfx.place();
+        emitParticleTrigger('dust', cx, cy);
         commitConstruction('Resize room', gameState, res.state);
         setTool({ kind: 'select' });
         notify('Room resized');
@@ -538,6 +741,11 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
       notify(res.error);
     } else if (res.released) {
       sfx.fanfare();
+      emitParticleTrigger(
+        'celebrate',
+        Math.floor(gameState.office.width / 2),
+        Math.floor(gameState.office.height / 2)
+      );
       setGameState(res.state);
       setReleasedPopup(res.released);
     }
@@ -631,6 +839,42 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
     }
   };
 
+  // --- Isolated Developer Sandbox & God Mode Handlers ---
+  const handleOpenDevSandbox = useCallback(
+    (cloneCurrent: boolean) => {
+      const next = cloneCurrent
+        ? cloneStateForDevSandbox(gameStateRef.current)
+        : createFreshDevSandbox();
+      setGameState(next);
+      setConstructionHistory(createEmptyConstructionHistory());
+      setDevModeUnlocked(true);
+      setActiveDrawer('dev');
+      saveGameToSlot(next.slotId, next).catch(() => {});
+      notify(
+        cloneCurrent
+          ? 'Cloned studio into isolated Developer Sandbox.'
+          : 'Created fresh QA Developer Sandbox.'
+      );
+    },
+    [notify]
+  );
+
+  const handleResetSandbox = useCallback(() => {
+    resetDevSandboxSlot().catch(() => {});
+    const fresh = createFreshDevSandbox();
+    setGameState(fresh);
+    setConstructionHistory(createEmptyConstructionHistory());
+    saveGameToSlot(fresh.slotId, fresh).catch(() => {});
+    notify('Developer Test Sandbox reset.');
+  }, [notify]);
+
+  const handleDisableGodMode = useCallback(() => {
+    setGameState((prev) => devClearAllOverrides(prev));
+    setDevModeUnlocked(false);
+    setActiveDrawer((curr) => (curr === 'dev' ? null : curr));
+    notify('Developer Mode disabled. Standard simulation rules restored.');
+  }, [notify]);
+
   const toggleSound = () => {
     const next = !soundEnabled;
     sfx.enabled = next;
@@ -653,6 +897,14 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
     { id: 'games', label: 'Catalog', icon: <Trophy className="w-4 h-4 shrink-0" />, badge: gameState.releasedGames.length },
   ];
 
+  if (devModeActive) {
+    navItems.push({
+      id: 'dev',
+      label: 'Dev Console',
+      icon: <Wrench className="w-4 h-4 shrink-0 text-amber-400" />,
+    });
+  }
+
   const selectBuildTool = (nextTool: BuildToolMode) => {
     setTool(nextTool);
     if (nextTool.kind !== 'select' && typeof window !== 'undefined' && window.innerWidth < 768) {
@@ -663,11 +915,11 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
   return (
     <div className="relative h-[100dvh] w-full max-w-full overflow-hidden bg-[#0f141c] text-slate-100 flex flex-col">
       {/* Responsive Top Studio Header */}
-      <header className="shrink-0 bg-[#151c27] border-b border-[#283345] z-30">
+      <header className="shrink-0 bg-[#151c27] border-b-2 border-[#232e42] z-30">
         <div className="px-3 sm:px-4 py-2 md:h-14 md:py-0 flex flex-wrap md:flex-nowrap items-center justify-between gap-2 md:gap-4">
           <div className="flex items-center gap-2 min-w-0 flex-1 md:flex-initial">
             <Building2 className="w-4 h-4 text-[#e07a38] shrink-0" />
-            <span className="font-display font-bold text-sm sm:text-base text-white truncate">
+            <span className="font-pixel text-xs sm:text-sm font-bold text-white truncate">
               {gameState.company.name}
             </span>
             <span className="hidden lg:inline text-xs text-slate-400 font-mono-tabular whitespace-nowrap shrink-0">
@@ -675,7 +927,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
             </span>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0 md:order-3">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 md:order-3">
             <div className="md:hidden font-mono-tabular text-xs font-bold whitespace-nowrap mr-1">
               <span className={gameState.finance.cash >= 0 ? 'text-emerald-400' : 'text-red-400'}>
                 ${gameState.finance.cash.toLocaleString()}
@@ -683,16 +935,29 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
             </div>
             <button
               type="button"
+              onClick={() => setShowDisplayPopover((v) => !v)}
+              aria-label="Visual and motion preferences"
+              title="Display & Effects"
+              className={`pixel-btn min-h-[40px] min-w-[40px] flex items-center justify-center border text-slate-300 hover:text-white cursor-pointer ${
+                showDisplayPopover
+                  ? 'bg-[#232f42] border-[#e07a38]'
+                  : 'bg-[#0d1219] border-[#232e42]'
+              }`}
+            >
+              <SlidersHorizontal className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
               onClick={toggleSound}
               aria-label={soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
-              className="p-2 rounded bg-[#0f141c] border border-[#283345] text-slate-300 hover:text-white cursor-pointer"
+              className="pixel-btn min-h-[40px] min-w-[40px] flex items-center justify-center bg-[#0d1219] border border-[#232e42] text-slate-300 hover:text-white cursor-pointer"
             >
               {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
             </button>
             <button
               type="button"
               onClick={() => setShowSaveModal(true)}
-              className="px-2.5 sm:px-3 py-1.5 min-h-[34px] rounded bg-[#232f42] hover:bg-[#2d3c54] text-xs font-semibold text-white flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              className="pixel-btn px-2.5 sm:px-3 py-1.5 min-h-[40px] bg-[#232f42] hover:bg-[#2d3c54] border border-[#344560] text-xs font-semibold text-white flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
             >
               <Save className="w-3.5 h-3.5 shrink-0" />
               <span className="hidden sm:inline">Save / Menu</span>
@@ -701,7 +966,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
           </div>
 
           <div className="w-full md:w-auto flex items-center justify-between md:justify-center gap-2 sm:gap-4 pt-1.5 md:pt-0 border-t border-[#222c3d] md:border-t-0 md:order-2">
-            <div className="flex items-center gap-0.5 sm:gap-1 bg-[#0f141c] border border-[#283345] rounded p-0.5 sm:p-1">
+            <div className="flex items-center gap-0.5 sm:gap-1 pixel-inset p-0.5 sm:p-1">
               <span className="px-1.5 sm:px-2 text-[11px] sm:text-xs font-mono-tabular text-slate-200 whitespace-nowrap">
                 {formatSimDate(gameState.date)}
               </span>
@@ -709,7 +974,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
                 type="button"
                 onClick={() => setSpeed(0)}
                 aria-label="Pause simulation"
-                className={`p-1.5 rounded transition-colors cursor-pointer ${
+                className={`min-h-[34px] min-w-[34px] flex items-center justify-center rounded-sm transition-colors cursor-pointer ${
                   speed === 0 ? 'bg-[#e07a38] text-slate-950' : 'text-slate-400 hover:text-white'
                 }`}
               >
@@ -719,7 +984,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
                 type="button"
                 onClick={() => setSpeed(1)}
                 aria-label="Normal speed"
-                className={`px-2 py-1 text-xs font-mono-tabular rounded transition-colors cursor-pointer ${
+                className={`min-h-[34px] min-w-[34px] flex items-center justify-center px-2 text-xs font-mono-tabular rounded-sm transition-colors cursor-pointer ${
                   speed === 1 ? 'bg-[#e07a38] text-slate-950 font-semibold' : 'text-slate-400 hover:text-white'
                 }`}
               >
@@ -729,7 +994,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
                 type="button"
                 onClick={() => setSpeed(2)}
                 aria-label="Fast speed"
-                className={`px-2 py-1 text-xs font-mono-tabular rounded transition-colors cursor-pointer ${
+                className={`min-h-[34px] px-2 text-xs font-mono-tabular rounded-sm transition-colors cursor-pointer ${
                   speed === 2 ? 'bg-[#e07a38] text-slate-950 font-semibold' : 'text-slate-400 hover:text-white'
                 }`}
               >
@@ -739,7 +1004,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
                 type="button"
                 onClick={() => setSpeed(4)}
                 aria-label="Very fast speed"
-                className={`px-2 py-1 text-xs font-mono-tabular rounded transition-colors flex items-center gap-0.5 cursor-pointer ${
+                className={`min-h-[34px] px-2 text-xs font-mono-tabular rounded-sm transition-colors flex items-center gap-0.5 cursor-pointer ${
                   speed === 4 ? 'bg-[#e07a38] text-slate-950 font-semibold' : 'text-slate-400 hover:text-white'
                 }`}
               >
@@ -761,6 +1026,38 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
         </div>
       </header>
 
+      {/* Persistent Developer God Mode Active Indicator */}
+      {devModeActive && (
+        <div className="shrink-0 bg-[#23190a] border-b-2 border-amber-500 px-3 sm:px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-amber-200 z-25">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <Wrench className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            <span className="font-bold text-amber-300">Dev God Mode Active</span>
+            <span className="text-amber-200/80">·</span>
+            <span className={isDevSandboxSlot(gameState.slotId) ? 'text-emerald-300' : 'text-red-300 font-semibold'}>
+              {isDevSandboxSlot(gameState.slotId)
+                ? 'Isolated Test Sandbox'
+                : 'Live Save (Auto-save paused)'}
+            </span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setActiveDrawer(activeDrawer === 'dev' ? null : 'dev')}
+              className="px-2.5 py-1 min-h-[30px] bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold cursor-pointer"
+            >
+              {activeDrawer === 'dev' ? 'Hide Console' : 'Open Console'}
+            </button>
+            <button
+              type="button"
+              onClick={handleDisableGodMode}
+              className="px-2.5 py-1 min-h-[30px] bg-[#181209] hover:bg-red-950 border border-red-500/50 text-red-200 cursor-pointer"
+            >
+              Exit Dev
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Main Office Viewport */}
       <main className="relative flex-1 min-h-0 min-w-0">
         <OfficeCanvas
@@ -781,7 +1078,102 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
           zoom={zoom}
           onZoomChange={setZoom}
           resetTrigger={cameraResetSeq}
+          visualSettings={visualSettings}
+          celebrateUntilMs={celebrateUntilMs}
+          particleTrigger={particleTrigger}
+          onTelemetrySample={handleTelemetrySample}
         />
+
+        {/* Display & Reduced-Motion Settings Popover */}
+        {showDisplayPopover && (
+          <div className="absolute right-3 top-3 z-35 w-72 max-w-[calc(100vw-1.5rem)] pixel-panel p-3.5 space-y-3 text-xs shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#232e42] pb-2">
+              <span className="font-pixel text-xs font-bold text-white">Display & Effects</span>
+              <button
+                type="button"
+                onClick={() => setShowDisplayPopover(false)}
+                aria-label="Close display settings"
+                className="min-h-[32px] min-w-[32px] flex items-center justify-center text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() =>
+                  updateVisualSettings({
+                    ...visualSettings,
+                    animationsEnabled: !visualSettings.animationsEnabled,
+                  })
+                }
+                className="pixel-btn w-full min-h-[38px] px-3 py-1.5 pixel-inset flex items-center justify-between cursor-pointer"
+              >
+                <span>Staff Animations</span>
+                <span className="font-mono-tabular text-amber-300">
+                  {visualSettings.animationsEnabled ? 'On' : 'Off'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  updateVisualSettings({
+                    ...visualSettings,
+                    particlesEnabled: !visualSettings.particlesEnabled,
+                  })
+                }
+                className="pixel-btn w-full min-h-[38px] px-3 py-1.5 pixel-inset flex items-center justify-between cursor-pointer"
+              >
+                <span>Ambient Particles</span>
+                <span className="font-mono-tabular text-amber-300">
+                  {visualSettings.particlesEnabled ? 'On' : 'Off'}
+                </span>
+              </button>
+
+              <div className="space-y-1">
+                <div className="text-[11px] text-slate-400">Effect Intensity</div>
+                <div className="grid grid-cols-4 gap-1">
+                  {(['off', 'low', 'medium', 'high'] as VisualEffectIntensity[]).map((lvl) => (
+                    <button
+                      key={lvl}
+                      type="button"
+                      onClick={() => updateVisualSettings({ ...visualSettings, effectIntensity: lvl })}
+                      className={`pixel-btn min-h-[34px] border capitalize cursor-pointer ${
+                        visualSettings.effectIntensity === lvl
+                          ? 'bg-[#e07a38] text-slate-950 font-semibold border-[#f59e0b]'
+                          : 'bg-[#0d1219] border-[#232e42] text-slate-300'
+                      }`}
+                    >
+                      {lvl}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <div className="text-[11px] text-slate-400">Reduced Motion</div>
+                <div className="grid grid-cols-3 gap-1">
+                  {(['system', 'on', 'off'] as ReducedMotionPreference[]).map((pref) => (
+                    <button
+                      key={pref}
+                      type="button"
+                      onClick={() => updateVisualSettings({ ...visualSettings, reducedMotion: pref })}
+                      className={`pixel-btn min-h-[34px] border capitalize cursor-pointer ${
+                        visualSettings.reducedMotion === pref
+                          ? 'bg-[#e07a38] text-slate-950 font-semibold border-[#f59e0b]'
+                          : 'bg-[#0d1219] border-[#232e42] text-slate-300'
+                      }`}
+                    >
+                      {pref}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Non-Overlapping Top Overlay Container */}
         <div className="pointer-events-none absolute top-2 inset-x-2 sm:top-3 sm:inset-x-4 z-10 flex flex-wrap items-start justify-between gap-2">
@@ -790,7 +1182,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
               {visibleProjects.map((proj) => (
                 <div
                   key={proj.id}
-                  className="pointer-events-auto w-full bg-[#151c27]/95 border border-[#2d394e] rounded-lg p-2.5 sm:p-3 space-y-1.5 shadow-md"
+                  className="pointer-events-auto w-full pixel-panel p-2.5 sm:p-3 space-y-1.5"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-white truncate">{proj.title}</span>
@@ -798,7 +1190,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
                       {getProjectOverallProgress(proj)}%
                     </span>
                   </div>
-                  <div className="h-1.5 bg-[#0f141c] rounded overflow-hidden">
+                  <div className="h-2 bg-[#0d1219] border border-[#232e42] overflow-hidden">
                     <div
                       className={`h-full ${
                         proj.status === 'ready_to_release' ? 'bg-emerald-500' : 'bg-[#e07a38]'
@@ -836,7 +1228,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
           )}
 
           {tool.kind !== 'select' && (
-            <div className="pointer-events-auto bg-[#151c27]/95 border border-[#e07a38] rounded px-3 py-1.5 flex flex-wrap items-center gap-1.5 text-xs shadow-lg">
+            <div className="pointer-events-auto pixel-panel border-[#e07a38] px-3 py-1.5 flex flex-wrap items-center gap-1.5 text-xs">
               <span className="text-white font-medium mr-1">
                 Build: <strong className="text-amber-300 capitalize">{tool.kind.replace(/_/g, ' ')}</strong>
               </span>
@@ -846,7 +1238,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={() => setRotation((r) => ((r + 1) % 4) as Direction)}
-                  className="px-2 py-1 bg-[#232f42] hover:bg-[#2d3d56] rounded text-slate-100 cursor-pointer"
+                  className="pixel-btn min-h-[34px] px-2.5 py-1 bg-[#232f42] hover:bg-[#2d3d56] text-slate-100 cursor-pointer"
                 >
                   Rotate ({rotation * 90}°)
                 </button>
@@ -856,7 +1248,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
                 onClick={handleUndo}
                 disabled={!canUndo}
                 aria-label="Undo last construction"
-                className="px-2 py-1 bg-[#232f42] hover:bg-[#2d3d56] disabled:opacity-40 rounded text-slate-100 flex items-center gap-1 cursor-pointer"
+                className="pixel-btn min-h-[34px] px-2.5 py-1 bg-[#232f42] hover:bg-[#2d3d56] disabled:opacity-40 text-slate-100 flex items-center gap-1 cursor-pointer"
               >
                 <Undo2 className="w-3 h-3" />
                 <span>Undo</span>
@@ -866,7 +1258,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
                 onClick={handleRedo}
                 disabled={!canRedo}
                 aria-label="Redo construction"
-                className="px-2 py-1 bg-[#232f42] hover:bg-[#2d3d56] disabled:opacity-40 rounded text-slate-100 flex items-center gap-1 cursor-pointer"
+                className="pixel-btn min-h-[34px] px-2.5 py-1 bg-[#232f42] hover:bg-[#2d3d56] disabled:opacity-40 text-slate-100 flex items-center gap-1 cursor-pointer"
               >
                 <Redo2 className="w-3 h-3" />
                 <span>Redo</span>
@@ -874,7 +1266,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
               <button
                 type="button"
                 onClick={() => setTool({ kind: 'select' })}
-                className="px-2 py-1 bg-[#e07a38] text-slate-950 font-semibold rounded cursor-pointer"
+                className="pixel-btn min-h-[34px] px-2.5 py-1 bg-[#e07a38] text-slate-950 font-semibold cursor-pointer"
               >
                 Cancel
               </button>
@@ -883,32 +1275,32 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
         </div>
 
         {/* Camera Zoom & Center Controls */}
-        <div className="absolute right-3 bottom-3 z-10 flex items-center gap-1 bg-[#151c27]/95 border border-[#283345] rounded p-1">
+        <div className="absolute right-3 bottom-3 z-10 flex items-center gap-1 pixel-panel p-1">
           <button
             type="button"
             onClick={() => setZoom((z) => Math.max(1, z - 1))}
             aria-label="Zoom out"
-            className="p-2 text-slate-300 hover:text-white cursor-pointer"
+            className="min-h-[38px] min-w-[38px] flex items-center justify-center text-slate-300 hover:text-white cursor-pointer"
           >
-            <ZoomOut className="w-3.5 h-3.5" />
+            <ZoomOut className="w-4 h-4" />
           </button>
-          <span className="px-1 text-xs font-mono-tabular text-slate-300">{zoom}x</span>
+          <span className="px-1.5 text-xs font-mono-tabular text-slate-300">{zoom}x</span>
           <button
             type="button"
             onClick={() => setZoom((z) => Math.min(4, z + 1))}
             aria-label="Zoom in"
-            className="p-2 text-slate-300 hover:text-white cursor-pointer"
+            className="min-h-[38px] min-w-[38px] flex items-center justify-center text-slate-300 hover:text-white cursor-pointer"
           >
-            <ZoomIn className="w-3.5 h-3.5" />
+            <ZoomIn className="w-4 h-4" />
           </button>
           <button
             type="button"
             onClick={() => setCameraResetSeq((n) => n + 1)}
             aria-label="Center office camera"
             title="Center Office"
-            className="p-2 text-slate-300 hover:text-white border-l border-[#283345] cursor-pointer"
+            className="min-h-[38px] min-w-[38px] flex items-center justify-center text-slate-300 hover:text-white border-l-2 border-[#232e42] cursor-pointer"
           >
-            <Maximize2 className="w-3.5 h-3.5" />
+            <Maximize2 className="w-4 h-4" />
           </button>
         </div>
 
@@ -943,16 +1335,36 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
 
         {/* Slide-Over Responsive Management Drawer */}
         {activeDrawer && (
-          <aside className="absolute inset-0 md:right-auto md:w-[min(42rem,90vw)] z-25 bg-[#151c27]/98 md:border-r border-[#2d394e] flex flex-col shadow-2xl min-w-0">
-            <div className="flex items-center justify-between px-4 sm:px-5 py-3 border-b border-[#242e3f] shrink-0">
-              <h2 className="font-display text-base font-semibold text-white capitalize truncate">
-                {activeDrawer === 'games' ? 'Released Games Catalog' : activeDrawer}
+          <aside
+            className={`absolute inset-0 md:right-auto md:w-[min(44rem,92vw)] z-25 md:border-r-2 flex flex-col shadow-2xl min-w-0 ${
+              activeDrawer === 'dev'
+                ? 'bg-[#12100b] border-amber-500'
+                : 'bg-[#151c27] border-[#2e3b52]'
+            }`}
+          >
+            <div
+              className={`flex items-center justify-between px-4 sm:px-5 py-3 border-b-2 shrink-0 ${
+                activeDrawer === 'dev' ? 'border-amber-500/60 bg-[#1c160b]' : 'border-[#232e42]'
+              }`}
+            >
+              <h2
+                className={`text-sm sm:text-base font-bold truncate ${
+                  activeDrawer === 'dev'
+                    ? 'font-mono text-amber-300'
+                    : 'font-pixel text-white capitalize'
+                }`}
+              >
+                {activeDrawer === 'games'
+                  ? 'Released Games Catalog'
+                  : activeDrawer === 'dev'
+                  ? 'Developer God Mode'
+                  : activeDrawer}
               </h2>
               <button
                 type="button"
                 onClick={() => setActiveDrawer(null)}
                 aria-label="Close panel"
-                className="p-2 text-slate-400 hover:text-white cursor-pointer shrink-0"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-400 hover:text-white cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1041,31 +1453,218 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
                 />
               )}
               {activeDrawer === 'games' && <GamesCatalogPanel gameState={gameState} />}
+              {activeDrawer === 'dev' && devModeActive && (
+                <DevGodModePanel
+                  gameState={gameState}
+                  speed={speed}
+                  zoom={zoom}
+                  visualSettings={visualSettings}
+                  selectedFurnitureId={selectedFurnitureId}
+                  telemetry={telemetry}
+                  onSetSpeed={setSpeed}
+                  onSetZoom={setZoom}
+                  onUpdateVisualSettings={updateVisualSettings}
+                  onTriggerVisualTest={(kind) => {
+                    emitParticleTrigger(
+                      kind,
+                      Math.floor(gameState.office.width / 2),
+                      Math.floor(gameState.office.height / 2)
+                    );
+                    notify(
+                      kind === 'celebrate'
+                        ? 'Triggered studio celebration burst!'
+                        : 'Triggered placement dust burst!'
+                    );
+                  }}
+                  onCloneToSandbox={() => handleOpenDevSandbox(true)}
+                  onCreateFreshSandbox={() => handleOpenDevSandbox(false)}
+                  onResetSandbox={handleResetSandbox}
+                  onDisableGodMode={handleDisableGodMode}
+                  onUpdateOverrides={(partial: Partial<DevRuntimeOverrides>) =>
+                    setGameState((prev) => devUpdateOverrides(prev, partial))
+                  }
+                  onAdjustCash={(delta) => setGameState((prev) => devAdjustCash(prev, delta))}
+                  onSetCash={(cash) => setGameState((prev) => devSetCash(prev, cash))}
+                  onSetReputation={(rep) => setGameState((prev) => devSetReputation(prev, rep))}
+                  onSetFans={(fans) => setGameState((prev) => devSetFans(prev, fans))}
+                  onAdvanceDays={(days) => {
+                    setGameState((prev) => devAdvanceDays(prev, days));
+                    notify(`Advanced simulation by ${days} day(s).`);
+                  }}
+                  onSetExactDate={(year, month, day) => {
+                    setGameState((prev) => devSetExactDate(prev, year, month, day));
+                    notify(`Date set to ${year}-${month}-${day}.`);
+                  }}
+                  onJumpToYear={(year) => {
+                    setGameState((prev) => devJumpToHistoricalYear(prev, year));
+                    notify(`Jumped to ${year}.`);
+                  }}
+                  onGenerateCandidates={() => {
+                    setGameState((prev) => devGenerateCandidates(prev));
+                    notify('Generated 6 fresh candidates.');
+                  }}
+                  onInstantHire={(
+                    profession: Profession,
+                    level: number,
+                    specialization: EmployeeSpecialization,
+                    teamId: string | null
+                  ) => {
+                    setGameState((prev) =>
+                      devHireInstantEmployee(prev, profession, { level, specialization, teamId })
+                    );
+                    notify(`Instant-hired ${profession}.`);
+                  }}
+                  onRemoveEmployee={(empId) => {
+                    setGameState((prev) => devRemoveEmployee(prev, empId));
+                    if (selectedEmployeeId === empId) setSelectedEmployeeId(null);
+                    notify('Removed employee safely.');
+                  }}
+                  onUpdateEmployeeStats={(empId, updates) =>
+                    setGameState((prev) => devUpdateEmployeeStats(prev, empId, updates))
+                  }
+                  onReassignWorkstation={(empId, deskId) => {
+                    const res = devReassignEmployeeWorkstation(gameState, empId, deskId);
+                    if (res.error) notify(res.error);
+                    else setGameState(res.state);
+                  }}
+                  onAddFurnitureInventory={(type: FurnitureType) => {
+                    setGameState((prev) => devAddFurnitureToInventory(prev, type, 1));
+                    notify(`Added ${type} to inventory.`);
+                  }}
+                  onSpawnFurnitureGrid={(type: FurnitureType, dir: Direction) => {
+                    const res = devSpawnFurnitureOnGrid(gameState, type, { direction: dir });
+                    if (res.error) {
+                      notify(res.error);
+                    } else {
+                      setGameState(res.state);
+                      const placed = res.state.office.furniture.find((f) => f.id === res.furnitureId);
+                      if (placed) emitParticleTrigger('dust', placed.x, placed.y);
+                      notify(`Spawned ${type} onto studio grid.`);
+                    }
+                  }}
+                  onRemoveSelectedFurniture={(fid) => {
+                    const res = devRemoveSelectedFurniture(gameState, fid);
+                    if (res.error) notify(res.error);
+                    else {
+                      setGameState(res.state);
+                      setSelectedFurnitureId(null);
+                      notify('Removed selected furniture.');
+                    }
+                  }}
+                  onExpandStudio={() => {
+                    setGameState((prev) => devExpandStudioRing(prev, 12));
+                    notify('Expanded studio floor lot.');
+                  }}
+                  onResetOfficeLayout={() => {
+                    setGameState((prev) => devResetOfficeLayout(prev));
+                    setSelectedFurnitureId(null);
+                    setConstructionHistory(createEmptyConstructionHistory());
+                    notify('Reset office test layout.');
+                  }}
+                  onUnlockTech={(techId) => {
+                    setGameState((prev) => devUnlockTech(prev, techId));
+                    emitParticleTrigger(
+                      'celebrate',
+                      Math.floor(gameState.office.width / 2),
+                      Math.floor(gameState.office.height / 2)
+                    );
+                  }}
+                  onUnlockAllTechs={() => {
+                    setGameState((prev) => devUnlockAllTechs(prev));
+                    notify('Unlocked all historical technologies.');
+                  }}
+                  onSetResearchProgress={(pct) =>
+                    setGameState((prev) => devSetActiveResearchProgress(prev, pct))
+                  }
+                  onCompleteResearch={() => {
+                    setGameState((prev) => devCompleteActiveResearch(prev));
+                    emitParticleTrigger(
+                      'celebrate',
+                      Math.floor(gameState.office.width / 2),
+                      Math.floor(gameState.office.height / 2)
+                    );
+                    notify('Completed active research.');
+                  }}
+                  onUnlockAllEngines={() => {
+                    setGameState((prev) => devUnlockAllEngines(prev));
+                    notify('Unlocked all licensed engines & boosted proprietary engines.');
+                  }}
+                  onCreateTestProject={(genre: GenreId, platformId: string, ready: boolean) => {
+                    setGameState((prev) =>
+                      devCreateTestProject(prev, {
+                        primaryGenre: genre,
+                        platformId,
+                        readyImmediately: ready,
+                      })
+                    );
+                    notify('Created test game project.');
+                  }}
+                  onAdvanceProjectStage={(pid) =>
+                    setGameState((prev) => devAdvanceProjectStage(prev, pid))
+                  }
+                  onCompleteProject={(pid) =>
+                    setGameState((prev) => devCompleteProjectImmediately(prev, pid))
+                  }
+                  onModifyProject={(pid, updates) =>
+                    setGameState((prev) => devModifyProjectStats(prev, pid, updates))
+                  }
+                  onGenerateTestRelease={(genre: GenreId, platformId: string) => {
+                    const res = devGenerateTestRelease(gameState, {
+                      primaryGenre: genre,
+                      platformId,
+                    });
+                    setGameState(res.state);
+                    setReleasedPopup(res.released);
+                    emitParticleTrigger(
+                      'celebrate',
+                      Math.floor(gameState.office.width / 2),
+                      Math.floor(gameState.office.height / 2)
+                    );
+                  }}
+                  onInjectMarketEvent={(title, desc, cat) => {
+                    setGameState((prev) => devInjectMarketEvent(prev, title, desc, cat));
+                    notify(`Injected market event: ${title}`);
+                  }}
+                  onSetMarketTrends={(hot, cold) => {
+                    setGameState((prev) => devSetMarketTrends(prev, hot, cold));
+                    notify('Updated market genre trends.');
+                  }}
+                  onTriggerWeeklySales={() => {
+                    setGameState((prev) => devTriggerWeeklyMarketAndSales(prev));
+                    notify('Triggered weekly market sales & competitor tick.');
+                  }}
+                />
+              )}
             </div>
           </aside>
         )}
 
         {/* Toast Message */}
         {toast && (
-          <div className="absolute bottom-16 sm:bottom-4 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100%-1.5rem)] px-4 py-2 rounded bg-[#182130] border border-[#3a4b68] text-xs font-medium text-white shadow-lg text-center">
+          <div className="pixel-panel absolute bottom-16 sm:bottom-4 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100%-1.5rem)] px-4 py-2 border-[#465b7d] text-xs font-medium text-white text-center">
             {toast}
           </div>
         )}
       </main>
 
       {/* Bottom Action Bar */}
-      <nav className="shrink-0 bg-[#151c27] border-t border-[#283345] px-2 sm:px-4 py-2 flex items-center justify-start md:justify-center gap-1.5 sm:gap-2 overflow-x-auto overscroll-x-contain z-30">
+      <nav className="shrink-0 bg-[#151c27] border-t-2 border-[#232e42] px-2 sm:px-4 py-2 flex items-center justify-start md:justify-center gap-1.5 sm:gap-2 overflow-x-auto overscroll-x-contain z-30">
         {navItems.map((item) => {
           const open = activeDrawer === item.id;
+          const isDevItem = item.id === 'dev';
           return (
             <button
               key={item.id}
               type="button"
               onClick={() => setActiveDrawer(open ? null : item.id)}
-              className={`min-h-[40px] px-3 sm:px-3.5 py-2 rounded text-xs font-medium flex items-center gap-1.5 sm:gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`pixel-btn min-h-[44px] px-3 sm:px-3.5 py-2 border text-xs font-medium flex items-center gap-1.5 sm:gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 open
-                  ? 'bg-[#e07a38] text-slate-950 font-semibold'
-                  : 'bg-[#0f141c] text-slate-200 border border-[#242e3f] hover:border-slate-500'
+                  ? isDevItem
+                    ? 'bg-amber-500 text-slate-950 border-amber-300 font-bold'
+                    : 'bg-[#e07a38] text-slate-950 border-[#f59e0b] font-semibold'
+                  : isDevItem
+                  ? 'bg-[#21190c] text-amber-300 border-amber-500/60 hover:border-amber-400'
+                  : 'bg-[#0d1219] text-slate-200 border-[#232e42] hover:border-slate-500'
               }`}
             >
               {item.icon}
@@ -1088,6 +1687,8 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
       {showSaveModal && (
         <SaveLoadModal
           gameState={gameState}
+          devModeAvailable={devPermitted}
+          devModeActive={devModeActive}
           onClose={() => setShowSaveModal(false)}
           onLoadSlot={(slotId) => {
             setShowSaveModal(false);
@@ -1095,6 +1696,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
           }}
           onReturnToTitle={onReturnToTitle}
           onNotify={notify}
+          onOpenDevSandbox={handleOpenDevSandbox}
         />
       )}
 
@@ -1104,8 +1706,8 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
 
       {gameState.finance.isBankrupt && (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto bg-[#151c27] border border-red-500/60 rounded-lg p-5 sm:p-6 space-y-4">
-            <h2 className="font-display text-lg font-bold text-red-400">Studio Insolvency</h2>
+          <div className="w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto pixel-panel border-red-500/70 p-5 sm:p-6 space-y-4">
+            <h2 className="font-pixel text-base font-bold text-red-400">Studio Insolvency</h2>
             <p className="text-xs text-slate-300 leading-relaxed">
               {gameState.company.name} exhausted its available cash and credit limit (${gameState.finance.creditLimit.toLocaleString()}). You can return to the title screen to start a new venture or reload a prior save.
             </p>
@@ -1113,14 +1715,14 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
               <button
                 type="button"
                 onClick={() => setShowSaveModal(true)}
-                className="flex-1 min-h-[40px] py-2 bg-[#232f42] hover:bg-[#2d3c54] text-xs font-semibold text-white rounded cursor-pointer"
+                className="pixel-btn flex-1 min-h-[44px] py-2 bg-[#232f42] hover:bg-[#2d3c54] text-xs font-semibold text-white cursor-pointer"
               >
                 Load Saved Studio
               </button>
               <button
                 type="button"
                 onClick={onReturnToTitle}
-                className="flex-1 min-h-[40px] py-2 bg-[#e07a38] hover:bg-[#ea8748] text-xs font-semibold text-slate-950 rounded cursor-pointer"
+                className="pixel-btn flex-1 min-h-[44px] py-2 bg-[#e07a38] hover:bg-[#ea8748] text-xs font-semibold text-slate-950 cursor-pointer"
               >
                 Title Screen
               </button>

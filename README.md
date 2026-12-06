@@ -34,19 +34,20 @@ npm install
 
 ## Implemented vs Planned Systems
 
-### Currently Implemented (Phases 0–2)
+### Currently Implemented (Phases 0–3)
 - Company creation & multi-slot IndexedDB persistence (`SAVE_SCHEMA_VERSION = 3`, `DB_VERSION = 1`)
 - Responsive desktop, tablet portrait, and mobile portrait interfaces + office camera pan/zoom
+- Crisp pixel-art workspace UI (`Silkscreen` + `Plus Jakarta Sans` + `JetBrains Mono`) with tactile stepped pixel borders and reduced-motion-safe player display settings
 - Persistent company furniture inventory (`Store` without refund/upkeep, free `Retrieve` preserving IDs, and `Sell` at 60% resale)
-- Drag-to-draw room zones and walled room construction with live preview, room resizing/renaming/retyping, non-rectangular tile edits, and expanded historical flooring, wall finishes, and decor
+- Drag-to-draw room zones and walled room construction with live preview, room resizing/renaming/retyping, non-rectangular tile edits, and 31 era-gated pixel furniture sprites, 10 floor materials, and 5 wall finishes
 - Session-bounded construction Undo/Redo (`Ctrl+Z` / `Ctrl+Y`) reversing/reapplying layout and exact financial ledger entries without duplicate transactions
-- 10 room types with equipment/layout/daylight synergies & penalties, BFS employee pathfinding
+- 10 room types with equipment/layout/daylight synergies & penalties, BFS employee pathfinding, role-specific pixel animations, ambient monitor/lamp/server glow, and scalable pixel particles
 - Multi-team production, employee specializations, incompatible task guards, research tree (9 categories), proprietary engine building/upgrading
-- Publishing models, distribution channels, active competitor R&D/launches, and monthly financial P&L ledger
+- Publishing models, distribution channels, active competitor R&D/launches, centralized `pricingConfig.ts`, and monthly financial P&L ledger
+- Opt-in **Developer God Mode** isolated onto a disposable sandbox slot (`__dev_test_sandbox__`) with save protection and real state/FPS diagnostics
 
 ### Planned Phases
-- **Phase 3 (Visual Refinement)**: Expanded pixel-art furniture/material sprites, activity-driven employee animations, and optional reduced-motion-aware contextual pixel particles.
-- **Phase 4 (Deeper Studio Operations)**: Contract work, genre/feature mastery depth, expanded publishing contracts, and industry milestone events.
+- **Phase 4 (Deeper Studio Operations & Economy Balancing)**: Dedicated price-balancing pass built on `pricingConfig.ts`, contract work, genre/feature mastery depth, expanded publishing contracts, and industry milestone events.
 - **Phase 5 (Hardware)**: Modular console, handheld, PC, CPU/GPU, and peripheral R&D, component bills of materials, prototyping, and manufacturing.
 - **Phase 6 (Online Infrastructure)**: Server ownership/rental, bandwidth/latency/uptime simulation, multiplayer/MMO operations, and live services.
 - **Phase 7 (Multi-Division Company)**: Interconnected game, hardware, publishing, and server divisions.

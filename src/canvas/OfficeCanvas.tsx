@@ -12,6 +12,7 @@ import {
 } from '../simulation/office/gridSystem';
 import { getEraDeviceVisualTier } from '../simulation/history/eraSystem';
 import {
+  DEFAULT_VISUAL_SETTINGS,
   Direction,
   Employee,
   FloorType,
@@ -19,6 +20,7 @@ import {
   GameState,
   RoomType,
   TileStructure,
+  VisualSettings,
   WallMaterialType,
 } from '../types';
 import {
@@ -27,6 +29,12 @@ import {
   getInitialZoomForWidth,
   zoomCenteredCameraPan,
 } from './camera';
+import { resolveEmployeeVisualState } from './effects/employeeAnimator';
+import {
+  StudioParticleEngine,
+  drawAmbientLightingAndIndicators,
+  resolveEffectiveReducedMotion,
+} from './effects/particleSystem';
 import {
   drawPixelEmployee,
   drawStructureTile,
@@ -58,6 +66,19 @@ export interface RoomDragRect {
   y2: number;
 }
 
+export interface CanvasParticleTrigger {
+  kind: 'dust' | 'celebrate';
+  x: number;
+  y: number;
+  seq: number;
+}
+
+export interface CanvasTelemetrySample {
+  fps: number;
+  frameMs: number;
+  particleCount: number;
+}
+
 interface OfficeCanvasProps {
   gameState: GameState;
   tool: BuildToolMode;
@@ -73,6 +94,10 @@ interface OfficeCanvasProps {
   zoom: number;
   onZoomChange: (nextZoom: number) => void;
   resetTrigger?: number;
+  visualSettings?: VisualSettings;
+  celebrateUntilMs?: number;
+  particleTrigger?: CanvasParticleTrigger | null;
+  onTelemetrySample?: (sample: CanvasTelemetrySample) => void;
 }
 
 function isRectDragTool(tool: BuildToolMode): boolean {
@@ -98,9 +123,18 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
   zoom,
   onZoomChange,
   resetTrigger = 0,
+  visualSettings = DEFAULT_VISUAL_SETTINGS,
+  celebrateUntilMs = 0,
+  particleTrigger = null,
+  onTelemetrySample,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const particleEngineRef = useRef<StudioParticleEngine | null>(null);
+  if (!particleEngineRef.current) {
+    particleEngineRef.current = new StudioParticleEngine();
+  }
+  const lastTriggerSeqRef = useRef<number>(0);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [hoverTile, setHoverTile] = useState<{ x: number; y: number } | null>(null);
   const [roomDrag, setRoomDrag] = useState<RoomDragRect | null>(null);
@@ -261,6 +295,18 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [clampPan]);
 
+  useEffect(() => {
+    if (!particleTrigger || particleTrigger.seq === lastTriggerSeqRef.current) return;
+    lastTriggerSeqRef.current = particleTrigger.seq;
+    const engine = particleEngineRef.current;
+    if (!engine) return;
+    if (particleTrigger.kind === 'dust') {
+      engine.emitPlacementDust(particleTrigger.x, particleTrigger.y, visualSettings);
+    } else if (particleTrigger.kind === 'celebrate') {
+      engine.emitCelebrationBurst(particleTrigger.x, particleTrigger.y, visualSettings);
+    }
+  }, [particleTrigger, visualSettings]);
+
   const propsRef = useRef({
     tool,
     rotation,
@@ -271,6 +317,9 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
     roomDrag,
     zoom,
     pan,
+    visualSettings,
+    celebrateUntilMs,
+    onTelemetrySample,
   });
   propsRef.current = {
     tool,
@@ -282,14 +331,26 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
     roomDrag,
     zoom,
     pan,
+    visualSettings,
+    celebrateUntilMs,
+    onTelemetrySample,
   };
 
   useEffect(() => {
     let rafId = 0;
+    let prevTime = performance.now();
+    let sampleAccumMs = 0;
+    let frameCount = 0;
 
-    const renderFrame = () => {
+    const renderFrame = (now: number) => {
+      const dtMs = Math.max(1, now - prevTime);
+      prevTime = now;
+      sampleAccumMs += dtMs;
+      frameCount += 1;
+
       const canvas = canvasRef.current;
       const container = containerRef.current;
+      const engine = particleEngineRef.current;
       if (canvas && container) {
         const rect = container.getBoundingClientRect();
         const w = Math.max(240, Math.floor(rect.width));
@@ -307,6 +368,8 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
 
           const gs = stateRef.current;
           const p = propsRef.current;
+          const vs = p.visualSettings;
+          const reducedMotion = resolveEffectiveReducedMotion(vs);
           const eraTier = getEraDeviceVisualTier(gs.date.year);
           const roomColorMap = new Map(ROOM_TYPES_CLEAN.map((r) => [r.type, r.accentColor]));
           const showZones =
@@ -315,6 +378,10 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
             p.tool.kind === 'draw_room' ||
             p.tool.kind === 'build_walled_room' ||
             p.tool.kind === 'resize_room';
+
+          if (engine) {
+            engine.step(dtMs / 1000, gs, vs);
+          }
 
           ctx.save();
           ctx.translate(Math.round(p.pan.x), Math.round(p.pan.y));
@@ -357,6 +424,9 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
             }
           }
 
+          // 1.5 Contextual ambient lighting & server/monitor glow
+          drawAmbientLightingAndIndicators(ctx, gs, vs, now);
+
           // 2. Depth-sorted pass: walls/structures, furniture, employees
           for (let y = 0; y < gs.office.height; y += 1) {
             for (let x = 0; x < gs.office.width; x += 1) {
@@ -394,7 +464,15 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
 
             const rowEmployees = gs.employees.filter((e) => Math.round(e.y) === y);
             for (const emp of rowEmployees) {
-              drawPixelEmployee(ctx, emp, TILE_PX);
+              const visualState = resolveEmployeeVisualState(
+                emp,
+                gs,
+                now,
+                p.celebrateUntilMs,
+                vs.animationsEnabled,
+                reducedMotion
+              );
+              drawPixelEmployee(ctx, emp, TILE_PX, visualState);
               if (p.selectedEmployeeId === emp.id) {
                 ctx.strokeStyle = '#38bdf8';
                 ctx.lineWidth = 1;
@@ -406,6 +484,11 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
                 );
               }
             }
+          }
+
+          // 2.5 Pixel particles above office entities
+          if (engine) {
+            engine.render(ctx, vs);
           }
 
           // 3. Active Room Drag Preview
@@ -526,6 +609,18 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
 
           ctx.restore();
         }
+      }
+
+      if (sampleAccumMs >= 600 && propsRef.current.onTelemetrySample) {
+        const fps = Math.round((frameCount * 1000) / sampleAccumMs);
+        const frameMs = Number((sampleAccumMs / frameCount).toFixed(1));
+        propsRef.current.onTelemetrySample({
+          fps,
+          frameMs,
+          particleCount: engine?.getCount() ?? 0,
+        });
+        sampleAccumMs = 0;
+        frameCount = 0;
       }
 
       rafId = requestAnimationFrame(renderFrame);

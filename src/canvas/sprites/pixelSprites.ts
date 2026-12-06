@@ -6,6 +6,7 @@ import {
   TileStructure,
   WallMaterialType,
 } from '../../types';
+import { EmployeeVisualState } from '../effects/employeeAnimator';
 
 export const TILE_PX = 24;
 
@@ -125,7 +126,6 @@ export function getFloorSprite(floor: FloorType, variant: number): HTMLCanvasEle
     px(ctx, 4, 4, 6, 1, '#7dd3fc');
     px(ctx, 14, 16, 5, 1, '#7dd3fc');
   } else {
-    // concrete
     px(ctx, 0, 0, 24, 24, '#646d7a');
     px(ctx, 0, 23, 24, 1, '#525a66');
     px(ctx, 23, 0, 1, 24, '#525a66');
@@ -203,7 +203,7 @@ export function drawStructureTile(
   const pal = getWallPalette(wallMaterial);
 
   if (structure === 'wall') {
-    px(ctx, xPx, yPx + 24, 24, 3, 'rgba(0,0,0,0.22)');
+    px(ctx, xPx, yPx + 24, 24, 3, 'rgba(0,0,0,0.24)');
     px(ctx, xPx, yPx, 24, 14, pal.cap);
     px(ctx, xPx, yPx, 24, 2, pal.capTrim);
     px(ctx, xPx, yPx + 14, 24, 10, pal.face);
@@ -243,6 +243,7 @@ export function drawStructureTile(
     px(ctx, xPx + 21, yPx + 2, 3, 22, '#5c3c22');
     px(ctx, xPx + 3, yPx + 4, 4, 16, '#7c4f2b');
     px(ctx, xPx + 4, yPx + 5, 2, 14, '#946239');
+    px(ctx, xPx + 6, yPx + 12, 1, 2, '#fbbf24');
   }
 }
 
@@ -278,6 +279,22 @@ function drawComputerMonitor(
   }
 }
 
+function drawChairOffset(ctx: CanvasRenderingContext2D, direction: Direction, wPx: number, hPx: number, chairColor = '#334155') {
+  if (direction === 0) {
+    px(ctx, Math.floor(wPx / 2) - 4, hPx - 8, 8, 5, chairColor);
+    px(ctx, Math.floor(wPx / 2) - 3, hPx - 9, 6, 3, '#475569');
+  } else if (direction === 1) {
+    px(ctx, 2, Math.floor(hPx / 2) - 4, 5, 8, chairColor);
+    px(ctx, 3, Math.floor(hPx / 2) - 3, 3, 6, '#475569');
+  } else if (direction === 2) {
+    px(ctx, Math.floor(wPx / 2) - 4, 2, 8, 5, chairColor);
+    px(ctx, Math.floor(wPx / 2) - 3, 2, 6, 3, '#475569');
+  } else {
+    px(ctx, wPx - 7, Math.floor(hPx / 2) - 4, 5, 8, chairColor);
+    px(ctx, wPx - 6, Math.floor(hPx / 2) - 3, 3, 6, '#475569');
+  }
+}
+
 export function getFurnitureSprite(
   type: FurnitureType,
   direction: Direction,
@@ -303,38 +320,85 @@ export function getFurnitureSprite(
     case 'design_desk':
     case 'art_station':
     case 'qa_rig':
-    case 'research_terminal': {
+    case 'research_terminal':
+    case 'standing_desk':
+    case 'drafting_table': {
       const deskTop =
-        type === 'design_desk'
+        type === 'design_desk' || type === 'drafting_table'
           ? '#c08457'
           : type === 'art_station'
           ? '#d6d3d1'
-          : type === 'research_terminal'
+          : type === 'research_terminal' || type === 'standing_desk'
           ? '#94a3b8'
           : '#b07b4f';
       const deskSide =
-        type === 'art_station' || type === 'research_terminal' ? '#64748b' : '#7c5233';
-      px(ctx, 7, 15, 10, 6, '#334155');
-      px(ctx, 8, 14, 8, 4, '#475569');
-      px(ctx, 2, 5, 20, 11, deskSide);
-      px(ctx, 2, 4, 20, 9, deskTop);
-      px(ctx, 3, 5, 18, 1, 'rgba(255,255,255,0.2)');
-      const screenAccent =
-        type === 'art_station'
-          ? '#f472b6'
-          : type === 'design_desk'
-          ? '#fbbf24'
-          : type === 'qa_rig'
-          ? '#34d399'
-          : type === 'research_terminal'
-          ? '#38bdf8'
-          : '#60a5fa';
-      drawComputerMonitor(ctx, 7, 2, eraTier, screenAccent);
-      px(ctx, 7, 11, 8, 2, '#cbd5e1');
-      if (type === 'design_desk') {
-        px(ctx, 16, 8, 4, 4, '#fef3c7');
-      } else if (type === 'art_station') {
-        px(ctx, 16, 8, 4, 4, '#f9a8d4');
+        type === 'art_station' || type === 'research_terminal' || type === 'standing_desk'
+          ? '#475569'
+          : '#7c5233';
+
+      if (type !== 'standing_desk') {
+        drawChairOffset(
+          ctx,
+          direction,
+          wPx,
+          hPx,
+          type === 'qa_rig' ? '#1e3a8a' : '#334155'
+        );
+      } else {
+        // Anti-fatigue mat instead of chair
+        px(ctx, 6, 16, 12, 5, '#1e293b');
+        px(ctx, 7, 17, 10, 3, '#334155');
+      }
+
+      if (direction === 1 || direction === 3) {
+        const dx = direction === 1 ? 8 : 2;
+        px(ctx, dx, 3, 14, 18, deskSide);
+        px(ctx, dx, 2, 14, 16, deskTop);
+        px(ctx, dx + 1, 3, 12, 1, 'rgba(255,255,255,0.22)');
+      } else {
+        const dy = direction === 2 ? 7 : 4;
+        px(ctx, 2, dy + 1, 20, 11, deskSide);
+        px(ctx, 2, dy, 20, 9, deskTop);
+        px(ctx, 3, dy + 1, 18, 1, 'rgba(255,255,255,0.22)');
+      }
+
+      if (type === 'drafting_table') {
+        // Slanted blueprint paper + ruler
+        px(ctx, 5, 5, 14, 8, '#eff6ff');
+        px(ctx, 6, 6, 12, 6, '#bfdbfe');
+        px(ctx, 7, 8, 8, 1, '#2563eb');
+        px(ctx, 7, 10, 5, 1, '#1d4ed8');
+        px(ctx, 16, 6, 2, 5, '#f59e0b');
+      } else {
+        const screenAccent =
+          type === 'art_station'
+            ? '#f472b6'
+            : type === 'design_desk'
+            ? '#fbbf24'
+            : type === 'qa_rig'
+            ? '#34d399'
+            : type === 'research_terminal'
+            ? '#38bdf8'
+            : type === 'standing_desk'
+            ? '#22d3ee'
+            : '#60a5fa';
+        const monX = direction === 1 ? 10 : direction === 3 ? 4 : 7;
+        const monY = direction === 2 ? 6 : 2;
+        drawComputerMonitor(
+          ctx,
+          monX,
+          monY,
+          type === 'standing_desk' ? 'modern_dual' : eraTier,
+          screenAccent
+        );
+        px(ctx, monX, monY + 9, 8, 2, '#cbd5e1');
+        if (type === 'design_desk') {
+          px(ctx, 16, monY + 6, 4, 4, '#fef3c7');
+        } else if (type === 'art_station') {
+          px(ctx, 16, monY + 6, 4, 4, '#f9a8d4');
+        } else if (type === 'qa_rig') {
+          px(ctx, 4, monY + 7, 3, 2, '#22c55e');
+        }
       }
       break;
     }
@@ -357,9 +421,9 @@ export function getFurnitureSprite(
     }
 
     case 'exec_desk': {
-      px(ctx, Math.floor(wPx / 2) - 5, 14, 10, 7, '#1e293b');
-      px(ctx, 2, 5, wPx - 4, 11, '#582f1b');
-      px(ctx, 2, 4, wPx - 4, 9, '#7c4327');
+      drawChairOffset(ctx, direction, wPx, hPx, '#1e293b');
+      px(ctx, 2, 5, wPx - 4, hPx - 9, '#582f1b');
+      px(ctx, 2, 4, wPx - 4, Math.max(9, hPx - 11), '#7c4327');
       px(ctx, 4, 5, wPx - 8, 1, '#9a5837');
       drawComputerMonitor(ctx, Math.floor(wPx / 2) - 5, 2, eraTier, '#fbbf24');
       px(ctx, 5, 6, 3, 4, '#eab308');
@@ -370,7 +434,6 @@ export function getFurnitureSprite(
       px(ctx, 2, 6, wPx - 4, hPx - 9, '#0f766e');
       px(ctx, 2, 4, wPx - 4, Math.max(8, hPx - 13), '#14b8a6');
       px(ctx, 4, 5, wPx - 8, 2, '#5eead4');
-      // Guest bell + monitor
       drawComputerMonitor(ctx, Math.floor(wPx / 2) - 4, 3, eraTier, '#99f6e4');
       px(ctx, 5, 8, 3, 2, '#fbbf24');
       break;
@@ -384,6 +447,31 @@ export function getFurnitureSprite(
       px(ctx, 10, 8, 4, 3, '#78350f');
       px(ctx, 15, 10, 3, 3, '#f8fafc');
       px(ctx, 7, 4, 2, 1, '#ef4444');
+      break;
+    }
+
+    case 'water_cooler': {
+      px(ctx, 7, 10, 10, 11, '#cbd5e1');
+      px(ctx, 8, 11, 8, 9, '#f1f5f9');
+      px(ctx, 8, 3, 8, 7, '#60a5fa');
+      px(ctx, 9, 4, 6, 5, '#93c5fd');
+      px(ctx, 10, 5, 2, 3, '#e0f2fe');
+      px(ctx, 9, 13, 2, 2, '#3b82f6');
+      px(ctx, 13, 13, 2, 2, '#ef4444');
+      break;
+    }
+
+    case 'espresso_bar': {
+      px(ctx, 2, 7, wPx - 4, hPx - 10, '#334155');
+      px(ctx, 2, 5, wPx - 4, Math.max(10, hPx - 12), '#94a3b8');
+      px(ctx, 4, 3, Math.max(12, wPx - 10), 8, '#1e293b');
+      px(ctx, 6, 5, 5, 4, '#78350f');
+      px(ctx, 13, 5, 5, 4, '#78350f');
+      if (wPx > 24) {
+        px(ctx, wPx - 14, 6, 4, 4, '#fef3c7');
+        px(ctx, wPx - 8, 6, 4, 4, '#fb923c');
+      }
+      px(ctx, 7, 4, 2, 1, '#10b981');
       break;
     }
 
@@ -407,10 +495,26 @@ export function getFurnitureSprite(
       px(ctx, 7, 7, 10, 5, '#22d3ee');
       px(ctx, 9, 9, 2, 2, '#f43f5e');
       px(ctx, 13, 8, 2, 2, '#a3e635');
-      // Joystick control deck
       px(ctx, 5, 13, 14, 3, '#4338ca');
       px(ctx, 8, 12, 1, 2, '#ef4444');
       px(ctx, 13, 13, 1, 1, '#facc15');
+      break;
+    }
+
+    case 'arcade_twin': {
+      px(ctx, 3, 2, wPx - 6, hPx - 5, '#1e1b4b');
+      px(ctx, 4, 3, wPx - 8, 3, '#ec4899');
+      px(ctx, 5, 6, wPx - 10, 7, '#0f172a');
+      px(ctx, 6, 7, wPx - 12, 5, '#38bdf8');
+      px(ctx, 9, 8, 3, 3, '#facc15');
+      if (wPx > 24) {
+        px(ctx, wPx - 14, 8, 3, 3, '#f43f5e');
+      }
+      px(ctx, 3, 13, wPx - 6, 4, '#312e81');
+      px(ctx, 7, 13, 2, 2, '#22c55e');
+      if (wPx > 24) {
+        px(ctx, wPx - 11, 13, 2, 2, '#3b82f6');
+      }
       break;
     }
 
@@ -419,7 +523,14 @@ export function getFurnitureSprite(
       px(ctx, 3, 4, wPx - 6, hPx - 10, '#c2410c');
       px(ctx, 5, 8, Math.floor((wPx - 12) / 2), hPx - 15, '#ea580c');
       if (wPx > 24) {
-        px(ctx, 7 + Math.floor((wPx - 12) / 2), 8, Math.floor((wPx - 12) / 2), hPx - 15, '#ea580c');
+        px(
+          ctx,
+          7 + Math.floor((wPx - 12) / 2),
+          8,
+          Math.floor((wPx - 12) / 2),
+          hPx - 15,
+          '#ea580c'
+        );
       }
       px(ctx, 2, 6, 3, hPx - 10, '#7c2d12');
       px(ctx, wPx - 5, 6, 3, hPx - 10, '#7c2d12');
@@ -450,10 +561,24 @@ export function getFurnitureSprite(
       break;
     }
 
+    case 'server_cluster': {
+      px(ctx, 3, 2, wPx - 6, hPx - 5, '#090d16');
+      px(ctx, 4, 3, wPx - 8, hPx - 7, '#0f172a');
+      for (let rx = 6; rx < wPx - 10; rx += 16) {
+        px(ctx, rx, 4, 12, hPx - 9, '#1e293b');
+        for (let ry = 6; ry < hPx - 7; ry += 3) {
+          px(ctx, rx + 1, ry, 10, 2, '#334155');
+          px(ctx, rx + 2, ry, 1, 1, '#38bdf8');
+          px(ctx, rx + 4, ry, 1, 1, '#10b981');
+        }
+      }
+      px(ctx, 4, 2, wPx - 8, 1, '#0ea5e9');
+      break;
+    }
+
     case 'sound_booth': {
       px(ctx, 3, 2, 18, 19, '#312e81');
       px(ctx, 4, 3, 16, 17, '#4c1d95');
-      // Acoustic foam ridges
       px(ctx, 5, 4, 14, 12, '#1e1b4b');
       px(ctx, 7, 6, 10, 7, '#38bdf8');
       px(ctx, 11, 8, 2, 5, '#e2e8f0');
@@ -462,14 +587,11 @@ export function getFurnitureSprite(
     }
 
     case 'mocap_rig': {
-      // Camera truss frame
       px(ctx, 3, 2, wPx - 6, 2, '#64748b');
       px(ctx, 3, 2, 2, hPx - 4, '#475569');
       px(ctx, wPx - 5, 2, 2, hPx - 4, '#475569');
-      // Capture mat
       px(ctx, 6, 7, wPx - 12, hPx - 10, '#1e293b');
       px(ctx, 8, 9, wPx - 16, hPx - 14, '#0ea5e9');
-      // Optical sensor LEDs
       px(ctx, 6, 2, 2, 2, '#ef4444');
       px(ctx, Math.floor(wPx / 2), 2, 2, 2, '#22c55e');
       px(ctx, wPx - 8, 2, 2, 2, '#ef4444');
@@ -518,6 +640,33 @@ export function getFurnitureSprite(
       break;
     }
 
+    case 'trophy_case': {
+      px(ctx, 4, 3, 16, 18, '#5c3a21');
+      px(ctx, 5, 4, 14, 15, '#1e293b');
+      px(ctx, 6, 5, 12, 13, '#0f172a');
+      // Shelves
+      px(ctx, 6, 11, 12, 1, '#7c4f2b');
+      // Gold trophies
+      px(ctx, 8, 7, 3, 3, '#facc15');
+      px(ctx, 9, 10, 1, 1, '#ca8a04');
+      px(ctx, 13, 6, 3, 4, '#fbbf24');
+      px(ctx, 14, 10, 1, 1, '#ca8a04');
+      // Collector box on bottom shelf
+      px(ctx, 7, 13, 4, 4, '#38bdf8');
+      px(ctx, 13, 14, 3, 3, '#a855f7');
+      break;
+    }
+
+    case 'studio_banner': {
+      px(ctx, 9, 19, 6, 2, '#334155');
+      px(ctx, 11, 4, 2, 16, '#94a3b8');
+      px(ctx, 5, 4, 14, 12, '#0f172a');
+      px(ctx, 6, 5, 12, 10, '#e07a38');
+      px(ctx, 8, 7, 8, 4, '#fef08a');
+      px(ctx, 9, 12, 6, 2, '#1e293b');
+      break;
+    }
+
     case 'whiteboard_wall': {
       px(ctx, 3, 3, 18, 15, '#94a3b8');
       px(ctx, 4, 4, 16, 12, '#f8fafc');
@@ -556,52 +705,118 @@ export function getFurnitureSprite(
 export function drawPixelEmployee(
   ctx: CanvasRenderingContext2D,
   emp: Employee,
-  tileSize: number
+  tileSize: number,
+  visual?: EmployeeVisualState
 ) {
   const cx = Math.round(emp.x * tileSize + tileSize / 2);
   const cy = Math.round(emp.y * tileSize + tileSize / 2);
-  const isWalking = emp.path.length > 0;
-  const bob = isWalking ? Math.round(Math.sin(emp.animPhase * 2) * 1.5) : 0;
+  const pose = visual?.pose ?? (emp.path.length > 0 ? 'walking' : emp.activity === 'resting' ? 'resting' : emp.activity === 'working' ? 'programming' : 'idle');
+  const facing = visual?.facing ?? 'down';
+  const phase = visual ? visual.phase : emp.animPhase;
+
+  const isWalking = pose === 'walking';
+  const isCelebrating = pose === 'celebrating';
+  const isFatigued = pose === 'fatigued' || Boolean(visual?.isFatigued);
+  const slump = isFatigued && !isWalking ? 1 : 0;
+  const bob = isWalking
+    ? Math.round(Math.sin(phase * 2) * 1.5)
+    : isCelebrating
+    ? -Math.abs(Math.round(Math.sin(phase * 3) * 2))
+    : 0;
 
   ctx.fillStyle = 'rgba(0,0,0,0.3)';
   ctx.fillRect(cx - 5, cy + 7, 10, 3);
 
-  const leftLegY = isWalking && Math.sin(emp.animPhase * 2) > 0 ? cy + 4 : cy + 5;
-  const rightLegY = isWalking && Math.sin(emp.animPhase * 2) < 0 ? cy + 4 : cy + 5;
+  const leftLegY = isWalking && Math.sin(phase * 2) > 0 ? cy + 4 : cy + 5;
+  const rightLegY = isWalking && Math.sin(phase * 2) < 0 ? cy + 4 : cy + 5;
   px(ctx, cx - 3, leftLegY, 2, 3, '#1e293b');
   px(ctx, cx + 1, rightLegY, 2, 3, '#1e293b');
 
+  // Torso
   const shirt = emp.profession === 'researcher' ? '#f8fafc' : emp.shirtColor;
-  px(ctx, cx - 4, cy - 2 + bob, 8, 7, shirt);
+  px(ctx, cx - 4, cy - 2 + bob + slump, 8, 7, shirt);
   if (emp.profession === 'marketer') {
-    px(ctx, cx, cy - 1 + bob, 1, 4, '#ef4444');
+    px(ctx, cx, cy - 1 + bob + slump, 1, 4, '#ef4444');
   } else if (emp.profession === 'manager') {
-    px(ctx, cx - 1, cy - 2 + bob, 2, 5, '#e2e8f0');
+    px(ctx, cx - 1, cy - 2 + bob + slump, 2, 5, '#e2e8f0');
+  } else if (emp.profession === 'researcher') {
+    px(ctx, cx - 1, cy - 2 + bob + slump, 2, 6, '#bae6fd');
   }
 
-  const armOffset = emp.activity === 'working' ? Math.round(Math.sin(emp.animPhase * 3)) : 0;
-  px(ctx, cx - 5, cy - 1 + bob + armOffset, 1, 4, emp.skinTone);
-  px(ctx, cx + 4, cy - 1 + bob - armOffset, 1, 4, emp.skinTone);
+  // Activity-driven arms
+  let leftArmY = cy - 1 + bob + slump;
+  let rightArmY = cy - 1 + bob + slump;
+  if (isCelebrating) {
+    leftArmY = cy - 6 + bob;
+    rightArmY = cy - 6 + bob;
+  } else if (pose === 'programming') {
+    const fast = Math.round(Math.sin(phase * 4.5));
+    leftArmY += fast;
+    rightArmY -= fast;
+  } else if (pose === 'art' || pose === 'designing') {
+    rightArmY += Math.round(Math.sin(phase * 2.5));
+  } else if (pose === 'sound') {
+    const beat = Math.round(Math.sin(phase * 3));
+    leftArmY += beat;
+    rightArmY += beat;
+  } else if (pose === 'testing') {
+    leftArmY -= 1;
+    rightArmY -= 1;
+  } else if (pose === 'meeting') {
+    rightArmY += Math.round(Math.sin(phase * 2)) - 1;
+  }
 
-  px(ctx, cx - 3, cy - 8 + bob, 6, 6, emp.skinTone);
-  px(ctx, cx - 2, cy - 5 + bob, 1, 1, '#0f172a');
-  px(ctx, cx + 1, cy - 5 + bob, 1, 1, '#0f172a');
+  px(ctx, cx - 5, leftArmY, 1, 4, emp.skinTone);
+  px(ctx, cx + 4, rightArmY, 1, 4, emp.skinTone);
 
-  px(ctx, cx - 3, cy - 9 + bob, 6, 2, emp.hairColor);
-  px(ctx, cx - 4, cy - 8 + bob, 1, 3, emp.hairColor);
-  px(ctx, cx + 3, cy - 8 + bob, 1, 3, emp.hairColor);
+  // Resting coffee cup or QA gamepad prop
+  if (pose === 'resting') {
+    px(ctx, cx + 4, cy + bob, 2, 3, '#f8fafc');
+    px(ctx, cx + 4, cy + bob, 2, 1, '#78350f');
+  } else if (pose === 'testing') {
+    px(ctx, cx - 2, cy + 1 + bob, 4, 2, '#0f172a');
+    px(ctx, cx - 1, cy + 1 + bob, 1, 1, '#22c55e');
+  } else if (pose === 'art') {
+    px(ctx, cx + 5, cy + bob, 1, 3, '#f472b6');
+  }
 
-  if (emp.profession === 'programmer') {
-    px(ctx, cx - 3, cy - 5 + bob, 2, 1, '#38bdf8');
-    px(ctx, cx + 1, cy - 5 + bob, 2, 1, '#38bdf8');
+  // Head & facing
+  px(ctx, cx - 3, cy - 8 + bob + slump, 6, 6, emp.skinTone);
+  if (facing !== 'up') {
+    const eyeShift = facing === 'left' ? -1 : facing === 'right' ? 1 : 0;
+    px(ctx, cx - 2 + eyeShift, cy - 5 + bob + slump, 1, 1, '#0f172a');
+    px(ctx, cx + 1 + eyeShift, cy - 5 + bob + slump, 1, 1, '#0f172a');
+  }
+
+  // Hair & profession headgear
+  px(ctx, cx - 3, cy - 9 + bob + slump, 6, 2, emp.hairColor);
+  px(ctx, cx - 4, cy - 8 + bob + slump, 1, 3, emp.hairColor);
+  px(ctx, cx + 3, cy - 8 + bob + slump, 1, 3, emp.hairColor);
+
+  if (emp.profession === 'programmer' && facing !== 'up') {
+    px(ctx, cx - 3, cy - 5 + bob + slump, 2, 1, '#38bdf8');
+    px(ctx, cx + 1, cy - 5 + bob + slump, 2, 1, '#38bdf8');
   } else if (emp.profession === 'sound_engineer') {
-    px(ctx, cx - 4, cy - 7 + bob, 1, 4, '#a855f7');
-    px(ctx, cx + 3, cy - 7 + bob, 1, 4, '#a855f7');
-    px(ctx, cx - 3, cy - 10 + bob, 6, 1, '#a855f7');
-  } else if (emp.profession === 'designer') {
-    px(ctx, cx - 3, cy - 10 + bob, 7, 2, '#f59e0b');
+    px(ctx, cx - 4, cy - 7 + bob + slump, 1, 4, '#a855f7');
+    px(ctx, cx + 3, cy - 7 + bob + slump, 1, 4, '#a855f7');
+    px(ctx, cx - 3, cy - 10 + bob + slump, 6, 1, '#a855f7');
+  } else if (emp.profession === 'designer' || emp.profession === 'artist') {
+    px(
+      ctx,
+      cx - 3,
+      cy - 10 + bob + slump,
+      7,
+      2,
+      emp.profession === 'artist' ? '#ec4899' : '#f59e0b'
+    );
   }
 
+  // Subtle fatigue sweat drop
+  if (isFatigued) {
+    px(ctx, cx + 3, cy - 7 + bob + slump, 1, 2, '#38bdf8');
+  }
+
+  // Activity bubble
   if (emp.activityBubble && (emp.activity === 'working' || emp.activity === 'resting')) {
     const bx = cx - 5;
     const by = cy - 19 + bob;
@@ -622,4 +837,21 @@ export function drawPixelEmployee(
     px(ctx, bx + 2, by + 2, 6, 1, dotColor);
     px(ctx, bx + 2, by + 4, 4, 1, dotColor);
   }
+}
+
+export function renderFurniturePreviewDataUrl(
+  type: FurnitureType,
+  direction: Direction,
+  widthTiles: number,
+  heightTiles: number,
+  eraTier: 'retro_crt' | 'beige_tower' | 'flat_lcd' | 'modern_dual'
+): string | null {
+  if (typeof document === 'undefined') return null;
+  const sprite = getFurnitureSprite(type, direction, widthTiles, heightTiles, eraTier);
+  return sprite.toDataURL();
+}
+
+export function renderFloorPreviewDataUrl(floor: FloorType): string | null {
+  if (typeof document === 'undefined') return null;
+  return getFloorSprite(floor, 0).toDataURL();
 }

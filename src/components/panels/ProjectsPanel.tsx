@@ -46,12 +46,14 @@ export const ProjectsPanel: React.FC<ProjectsPanelProps> = ({
     gameState.projects.length > 0 ? 'active' : 'new'
   );
 
-  const platforms = getAvailablePlatforms(gameState.date.year);
-  const engines = getAvailableEngines(gameState.date.year, gameState.research.availableEngines);
-  const features = getAvailableFeatures(gameState.date.year, gameState.research.unlockedTechIds);
-  const marketingChannels = getAvailableMarketingChannels(gameState.date.year);
-  const distributionChannels = getAvailableDistributionChannels(gameState.date.year);
-  const publisherOffers = getAvailablePublisherOffers(gameState.date.year, gameState.company.reputation);
+  const unlimitedMoney = Boolean(gameState.devOverrides?.unlimitedMoney);
+  const bypassEra = Boolean(gameState.devOverrides?.bypassEraUnlocks);
+  const platforms = getAvailablePlatforms(gameState.date.year, bypassEra);
+  const engines = getAvailableEngines(gameState.date.year, gameState.research.availableEngines, bypassEra);
+  const features = getAvailableFeatures(gameState.date.year, gameState.research.unlockedTechIds, bypassEra);
+  const marketingChannels = getAvailableMarketingChannels(gameState.date.year, bypassEra);
+  const distributionChannels = getAvailableDistributionChannels(gameState.date.year, bypassEra);
+  const publisherOffers = getAvailablePublisherOffers(gameState.date.year, gameState.company.reputation, bypassEra);
 
   const availableTeams = gameState.teams.filter(
     (t) =>
@@ -307,7 +309,7 @@ export const ProjectsPanel: React.FC<ProjectsPanelProps> = ({
                     <div className="flex flex-wrap gap-1.5">
                       {marketingChannels.map((ch) => {
                         const used = proj.activeMarketing.includes(ch.id);
-                        const canPay = gameState.finance.cash >= ch.cost;
+                        const canPay = unlimitedMoney || gameState.finance.cash >= ch.cost;
                         return (
                           <button
                             key={ch.id}
@@ -622,10 +624,10 @@ export const ProjectsPanel: React.FC<ProjectsPanelProps> = ({
               <span className="text-slate-400">Net Upfront Cash Needed: </span>
               <span
                 className={`font-mono-tabular font-semibold ${
-                  gameState.finance.cash >= netNeeded ? 'text-emerald-400' : 'text-red-400'
+                  unlimitedMoney || gameState.finance.cash >= netNeeded ? 'text-emerald-400' : 'text-red-400'
                 }`}
               >
-                ${netNeeded.toLocaleString()}
+                {unlimitedMoney ? '$0 (Dev Unlimited)' : `$${netNeeded.toLocaleString()}`}
               </span>
               {selectedPub && selectedPub.advanceAmount > 0 && (
                 <span className="text-[11px] text-emerald-400 ml-1.5">
@@ -636,9 +638,9 @@ export const ProjectsPanel: React.FC<ProjectsPanelProps> = ({
 
             <button
               type="submit"
-              disabled={gameState.finance.cash < netNeeded || resolvedEmployeeIds.length === 0}
+              disabled={(!unlimitedMoney && gameState.finance.cash < netNeeded) || resolvedEmployeeIds.length === 0}
               className={`px-4 py-2 text-xs font-semibold rounded transition-colors ${
-                gameState.finance.cash >= netNeeded && resolvedEmployeeIds.length > 0
+                (unlimitedMoney || gameState.finance.cash >= netNeeded) && resolvedEmployeeIds.length > 0
                   ? 'bg-[#e07a38] hover:bg-[#ea8748] text-slate-950 cursor-pointer'
                   : 'bg-[#1e2634] text-slate-500 cursor-not-allowed'
               }`}

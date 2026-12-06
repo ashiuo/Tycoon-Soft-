@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Plus, RefreshCw, Trash2, UserPlus, Users } from 'lucide-react';
 import { PROFESSION_META, SPECIALIZATION_META, TRAIT_META } from '../../data/names';
+import { PRICING_CONFIG } from '../../data/pricingConfig';
+import { getCatalogItem } from '../../simulation/office/gridSystem';
 import {
   EmployeeSkills,
   GameState,
@@ -43,17 +45,7 @@ export const StaffPanel: React.FC<StaffPanelProps> = ({
   const [hireTeamId, setHireTeamId] = useState<string>(gameState.teams[0]?.id ?? '');
 
   const freeDesks = gameState.office.furniture.filter(
-    (f) =>
-      f.assignedEmployeeId === null &&
-      [
-        'dev_desk',
-        'design_desk',
-        'art_station',
-        'sound_console',
-        'qa_rig',
-        'research_terminal',
-        'exec_desk',
-      ].includes(f.type)
+    (f) => f.assignedEmployeeId === null && getCatalogItem(f.type).isWorkstation
   ).length;
 
   const handleCreateTeamSubmit = (e: React.FormEvent) => {
@@ -196,7 +188,7 @@ export const StaffPanel: React.FC<StaffPanelProps> = ({
                         onClick={() => onTrain(emp.id, primarySkill)}
                         className="px-2.5 py-1 text-xs bg-[#1d2738] hover:bg-[#27354c] text-slate-100 rounded cursor-pointer"
                       >
-                        Train {primarySkill} ($900)
+                        Train {primarySkill} (${PRICING_CONFIG.staff.trainingWorkshopCost.toLocaleString()})
                       </button>
 
                       <select
@@ -433,7 +425,7 @@ export const StaffPanel: React.FC<StaffPanelProps> = ({
               className="px-3 py-1.5 text-xs bg-[#0f141c] border border-[#2a3447] hover:border-slate-500 rounded text-slate-200 flex items-center gap-1.5 shrink-0 cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              <span>Scout New Talent ($400)</span>
+              <span>Scout New Talent (${PRICING_CONFIG.staff.candidateSearchCost.toLocaleString()})</span>
             </button>
           </div>
 
@@ -460,7 +452,7 @@ export const StaffPanel: React.FC<StaffPanelProps> = ({
               const meta = PROFESSION_META[cand.profession];
               const specMeta = SPECIALIZATION_META[cand.specialization ?? meta.specializations[0]];
               const primaryVal = cand.skills[meta.primarySkill];
-              const canPay = gameState.finance.cash >= cand.hiringFee;
+              const canPay = Boolean(gameState.devOverrides?.unlimitedMoney) || gameState.finance.cash >= cand.hiringFee;
               return (
                 <div
                   key={cand.id}

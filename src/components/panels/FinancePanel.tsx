@@ -19,7 +19,8 @@ export const FinancePanel: React.FC<FinancePanelProps> = ({
   const monthlyEst = calculateMonthlyOperatingEstimate(
     gameState.office,
     gameState.employees,
-    era
+    era,
+    gameState.devOverrides
   );
 
   const remainingCredit = Math.max(0, gameState.finance.creditLimit - gameState.finance.debt);

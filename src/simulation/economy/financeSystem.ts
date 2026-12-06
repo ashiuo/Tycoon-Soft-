@@ -1,4 +1,5 @@
 import { FURNITURE_CATALOG } from '../../data/furniture';
+import { calculateStudioRent } from '../../data/pricingConfig';
 import {
   Employee,
   FinancialState,
@@ -51,8 +52,12 @@ export function createInitialFinance(startingCapital: number, date: SimDate): Fi
   };
 }
 
-export function canAfford(finance: FinancialState, cost: number): boolean {
-  if (cost <= 0) return true;
+export function canAfford(
+  finance: FinancialState,
+  cost: number,
+  unlimitedMoney = false
+): boolean {
+  if (unlimitedMoney || cost <= 0) return true;
   return finance.cash >= cost;
 }
 
@@ -93,14 +98,21 @@ export function recordTransaction(
 export function calculateMonthlyOperatingEstimate(
   office: OfficeGrid,
   employees: Employee[],
-  era: HistoricalEra
+  era: HistoricalEra,
+  options?: {
+    waiveSalaries?: boolean;
+    waiveRent?: boolean;
+    waiveUpkeep?: boolean;
+  }
 ): {
   salaries: number;
   rent: number;
   upkeep: number;
   total: number;
 } {
-  const salaries = employees.reduce((sum, emp) => sum + emp.monthlySalary, 0);
+  const salaries = options?.waiveSalaries
+    ? 0
+    : employees.reduce((sum, emp) => sum + emp.monthlySalary, 0);
 
   let ownedTiles = 0;
   for (const row of office.tiles) {
@@ -109,16 +121,19 @@ export function calculateMonthlyOperatingEstimate(
     }
   }
 
-  const baseRentPerTile = 12 * era.operatingCostMultiplier;
-  const rent = Math.round(ownedTiles * baseRentPerTile);
+  const rent = options?.waiveRent
+    ? 0
+    : calculateStudioRent(ownedTiles, era.operatingCostMultiplier);
 
   const catalogMap = new Map(FURNITURE_CATALOG.map((item) => [item.type, item]));
-  const upkeep = Math.round(
-    office.furniture.reduce((sum, f) => {
-      const def = catalogMap.get(f.type);
-      return sum + (def ? def.monthlyUpkeep * era.operatingCostMultiplier : 0);
-    }, 0)
-  );
+  const upkeep = options?.waiveUpkeep
+    ? 0
+    : Math.round(
+        office.furniture.reduce((sum, f) => {
+          const def = catalogMap.get(f.type);
+          return sum + (def ? def.monthlyUpkeep * era.operatingCostMultiplier : 0);
+        }, 0)
+      );
 
   return {
     salaries,
@@ -204,9 +219,15 @@ export function processMonthEndFinances(
   currentDate: SimDate,
   office: OfficeGrid,
   employees: Employee[],
-  era: HistoricalEra
+  era: HistoricalEra,
+  options?: {
+    waiveSalaries?: boolean;
+    waiveRent?: boolean;
+    waiveUpkeep?: boolean;
+    unlimitedMoney?: boolean;
+  }
 ): FinancialState {
-  const estimate = calculateMonthlyOperatingEstimate(office, employees, era);
+  const estimate = calculateMonthlyOperatingEstimate(office, employees, era, options);
 
   // Record fixed expenses under the closing month date
   const closingDate: SimDate = {
@@ -243,7 +264,7 @@ export function processMonthEndFinances(
   }
 
   const summary = summarizeMonthFromLedger(next.ledger, closingYear, closingMonth);
-  const isBankrupt = next.cash < -next.creditLimit;
+  const isBankrupt = options?.unlimitedMoney ? false : next.cash < -next.creditLimit;
 
   return {
     ...next,

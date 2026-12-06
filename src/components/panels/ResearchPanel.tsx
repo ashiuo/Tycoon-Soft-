@@ -1,8 +1,13 @@
 import React, { useState } from 'react';
 import { ArrowUpCircle, Check, FlaskConical } from 'lucide-react';
 import { GAME_FEATURES } from '../../data/genres';
+import { calculateEngineUpgradeCost, calculateProprietaryEngineCost } from '../../data/pricingConfig';
 import { TECHNOLOGIES } from '../../data/technologies';
-import { getAvailableFeatures, getResearchableTechnologies } from '../../simulation/history/eraSystem';
+import {
+  getAvailableFeatures,
+  getMaxProprietaryEngineTier,
+  getResearchableTechnologies,
+} from '../../simulation/history/eraSystem';
 import { GameState, TechCategory } from '../../types';
 
 interface ResearchPanelProps {
@@ -38,15 +43,25 @@ export const ResearchPanel: React.FC<ResearchPanelProps> = ({
   const [upgradeEngineId, setUpgradeEngineId] = useState<string>('');
   const [upgradeFeatures, setUpgradeFeatures] = useState<string[]>([]);
 
+  const unlimitedMoney = Boolean(gameState.devOverrides?.unlimitedMoney);
+  const bypassEra = Boolean(gameState.devOverrides?.bypassEraUnlocks);
   const unlockedSet = new Set(gameState.research.unlockedTechIds);
-  const researchable = getResearchableTechnologies(gameState.date.year, gameState.research.unlockedTechIds);
+  const researchable = getResearchableTechnologies(
+    gameState.date.year,
+    gameState.research.unlockedTechIds,
+    bypassEra
+  );
   const researchableIds = new Set(researchable.map((t) => t.id));
   const active = gameState.research.activeResearch;
   const activeTech = active ? TECHNOLOGIES.find((t) => t.id === active.techId) : null;
 
-  const canBuildEngine = unlockedSet.has('tech_engine_arch_1');
-  const availableFeatures = getAvailableFeatures(gameState.date.year, gameState.research.unlockedTechIds);
-  const engineCost = 12000 + selectedFeatures.length * 1800;
+  const canBuildEngine = bypassEra || unlockedSet.has('tech_engine_arch_1');
+  const availableFeatures = getAvailableFeatures(
+    gameState.date.year,
+    gameState.research.unlockedTechIds,
+    bypassEra
+  );
+  const engineCost = calculateProprietaryEngineCost(selectedFeatures.length);
 
   const proprietaryEngines = gameState.research.availableEngines.filter(
     (e) => e.isProprietary && e.id !== 'engine_basic_text'
@@ -56,7 +71,22 @@ export const ResearchPanel: React.FC<ResearchPanelProps> = ({
   const newFeaturesForUpgrade = targetUpgradeEngine
     ? upgradeFeatures.filter((fid) => !targetUpgradeEngine.supportedFeatures.includes(fid))
     : [];
-  const upgradeCost = 4500 + newFeaturesForUpgrade.length * 1400;
+  const maxEngineTier = bypassEra ? 5 : getMaxProprietaryEngineTier(gameState.research.unlockedTechIds);
+  const nextUpgradeTier = targetUpgradeEngine
+    ? Math.min(
+        maxEngineTier,
+        Math.max(
+          targetUpgradeEngine.techTier,
+          2 + Math.floor((targetUpgradeEngine.supportedFeatures.length + newFeaturesForUpgrade.length) / 2)
+        )
+      )
+    : 1;
+  const upgradeCost = targetUpgradeEngine
+    ? calculateEngineUpgradeCost(
+        newFeaturesForUpgrade.length,
+        nextUpgradeTier > targetUpgradeEngine.techTier
+      )
+    : 0;
 
   const idleTeams = gameState.teams.filter(
     (t) =>
@@ -69,7 +99,7 @@ export const ResearchPanel: React.FC<ResearchPanelProps> = ({
 
   const visibleTechs = TECHNOLOGIES.filter(
     (t) =>
-      t.availableYear <= gameState.date.year + 2 &&
+      (bypassEra || t.availableYear <= gameState.date.year + 2) &&
       (categoryFilter === 'all' || t.category === categoryFilter)
   );
 
@@ -148,9 +178,9 @@ export const ResearchPanel: React.FC<ResearchPanelProps> = ({
           {visibleTechs.map((tech) => {
             const isUnlocked = unlockedSet.has(tech.id);
             const isAvailable = researchableIds.has(tech.id);
-            const isYearLocked = tech.availableYear > gameState.date.year;
+            const isYearLocked = !bypassEra && tech.availableYear > gameState.date.year;
             const isActive = active?.techId === tech.id;
-            const canAffordTech = gameState.finance.cash >= tech.researchCost;
+            const canAffordTech = unlimitedMoney || gameState.finance.cash >= tech.researchCost;
 
             return (
               <div
@@ -280,13 +310,13 @@ export const ResearchPanel: React.FC<ResearchPanelProps> = ({
                     </div>
                     <button
                       type="button"
-                      disabled={gameState.finance.cash < upgradeCost}
+                      disabled={!unlimitedMoney && gameState.finance.cash < upgradeCost}
                       onClick={() => {
                         onUpgradeEngine(targetUpgradeEngine.id, newFeaturesForUpgrade);
                         setUpgradeFeatures([]);
                       }}
                       className={`px-3.5 py-1.5 text-xs font-semibold rounded flex items-center gap-1.5 ${
-                        gameState.finance.cash >= upgradeCost
+                        unlimitedMoney || gameState.finance.cash >= upgradeCost
                           ? 'bg-sky-500 hover:bg-sky-400 text-slate-950 cursor-pointer'
                           : 'bg-[#1e2634] text-slate-500 cursor-not-allowed'
                       }`}
@@ -337,9 +367,9 @@ export const ResearchPanel: React.FC<ResearchPanelProps> = ({
               </div>
               <button
                 type="submit"
-                disabled={gameState.finance.cash < engineCost}
+                disabled={!unlimitedMoney && gameState.finance.cash < engineCost}
                 className={`px-4 py-2 text-xs font-semibold rounded ${
-                  gameState.finance.cash >= engineCost
+                  unlimitedMoney || gameState.finance.cash >= engineCost
                     ? 'bg-[#e07a38] hover:bg-[#ea8748] text-slate-950 cursor-pointer'
                     : 'bg-[#1e2634] text-slate-500 cursor-not-allowed'
                 }`}

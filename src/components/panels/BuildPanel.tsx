@@ -72,11 +72,13 @@ export const BuildPanel: React.FC<BuildPanelProps> = ({
   const [roomMode, setRoomMode] = useState<RoomToolMode>('draw_room');
   const [walledRoomMaterial, setWalledRoomMaterial] = useState<WallMaterialType>('drywall');
 
-  const furnitureList = getAvailableFurniture(gameState.date.year).filter(
+  const unlimitedMoney = Boolean(gameState.devOverrides?.unlimitedMoney);
+  const bypassEra = Boolean(gameState.devOverrides?.bypassEraUnlocks);
+  const furnitureList = getAvailableFurniture(gameState.date.year, bypassEra).filter(
     (item) => furnCategory === 'all' || item.category === furnCategory
   );
-  const floorList = getAvailableFloors(gameState.date.year);
-  const wallList = getAvailableWallMaterials(gameState.date.year);
+  const floorList = getAvailableFloors(gameState.date.year, bypassEra);
+  const wallList = getAvailableWallMaterials(gameState.date.year, bypassEra);
   const inventory = gameState.office.inventory ?? [];
   const rooms = gameState.office.rooms ?? [];
 
@@ -217,7 +219,7 @@ export const BuildPanel: React.FC<BuildPanelProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {furnitureList.map((item) => {
               const active = tool.kind === 'furniture' && tool.furnitureType === item.type;
-              const affordable = gameState.finance.cash >= item.cost;
+              const affordable = unlimitedMoney || gameState.finance.cash >= item.cost;
               return (
                 <button
                   key={item.type}

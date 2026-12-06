@@ -396,6 +396,20 @@ export function storeFurnitureOnGrid(
   };
 }
 
+export function createInventoryFurnitureItem(
+  type: FurnitureType,
+  storedAtDay: number
+): StoredFurnitureItem {
+  // Validate furniture type exists in catalog
+  getCatalogItem(type);
+  return {
+    id: nextFurnitureId(),
+    type,
+    direction: 0,
+    storedAtDay,
+  };
+}
+
 export function retrieveFurnitureFromInventory(
   grid: OfficeGrid,
   inventoryItemId: string,
@@ -1462,8 +1476,11 @@ export function computeRoomQuality(
   let synergyPoints = 0;
 
   if (roomType === 'programming') {
-    if ((furnCounts.server_rack ?? 0) > 0 && (furnCounts.dev_desk ?? 0) > 0) {
-      synergyPoints += 12;
+    if (
+      ((furnCounts.server_rack ?? 0) > 0 || (furnCounts.server_cluster ?? 0) > 0) &&
+      ((furnCounts.dev_desk ?? 0) > 0 || (furnCounts.standing_desk ?? 0) > 0)
+    ) {
+      synergyPoints += (furnCounts.server_cluster ?? 0) > 0 ? 15 : 12;
       synergyNotes.push('Local build server cache (+12)');
     }
     if ((furnCounts.bookshelf ?? 0) > 0) {
@@ -1471,7 +1488,10 @@ export function computeRoomQuality(
       synergyNotes.push('Technical reference library (+5)');
     }
   } else if (roomType === 'design') {
-    if ((furnCounts.design_desk ?? 0) > 0 && (furnCounts.bookshelf ?? 0) > 0) {
+    if (
+      ((furnCounts.design_desk ?? 0) > 0 || (furnCounts.drafting_table ?? 0) > 0) &&
+      (furnCounts.bookshelf ?? 0) > 0
+    ) {
       synergyPoints += 9;
       synergyNotes.push('Design archive synergy (+9)');
     }
@@ -1510,12 +1530,20 @@ export function computeRoomQuality(
       penalties.push('Too many windows cause acoustic echo (-6)');
     }
   } else if (roomType === 'qa') {
-    if ((furnCounts.qa_rig ?? 0) > 0 && (furnCounts.server_rack ?? 0) > 0) {
+    if (
+      (furnCounts.qa_rig ?? 0) > 0 &&
+      ((furnCounts.server_rack ?? 0) > 0 || (furnCounts.server_cluster ?? 0) > 0)
+    ) {
       synergyPoints += 12;
       synergyNotes.push('Automated crash-test rig (+12)');
     }
   } else if (roomType === 'research') {
-    if ((furnCounts.research_terminal ?? 0) > 0 && ((furnCounts.server_rack ?? 0) > 0 || (furnCounts.bookshelf ?? 0) > 0)) {
+    if (
+      (furnCounts.research_terminal ?? 0) > 0 &&
+      ((furnCounts.server_rack ?? 0) > 0 ||
+        (furnCounts.server_cluster ?? 0) > 0 ||
+        (furnCounts.bookshelf ?? 0) > 0)
+    ) {
       synergyPoints += 12;
       synergyNotes.push('Lab prototype & archive cluster (+12)');
     }
@@ -1530,7 +1558,7 @@ export function computeRoomQuality(
     } else {
       penalties.push('Needs a Conference Table for sprint syncs');
     }
-    if ((furnCounts.whiteboard_wall ?? 0) > 0) {
+    if ((furnCounts.whiteboard_wall ?? 0) > 0 || (furnCounts.studio_banner ?? 0) > 0) {
       synergyPoints += 5;
       synergyNotes.push('Planning board active (+5)');
     }
@@ -1539,21 +1567,36 @@ export function computeRoomQuality(
       synergyPoints += 10;
       synergyNotes.push('Front lobby desk staffed (+10)');
     }
-    if ((furnCounts.lounge_sofa ?? 0) > 0 && (furnCounts.potted_plant ?? 0) > 0) {
+    if ((furnCounts.lounge_sofa ?? 0) > 0 && ((furnCounts.potted_plant ?? 0) > 0 || (furnCounts.trophy_case ?? 0) > 0)) {
       synergyPoints += 12;
       synergyNotes.push('Welcoming studio lobby (+12)');
     }
   } else if (roomType === 'rest') {
-    if ((furnCounts.coffee_machine ?? 0) > 0 && (furnCounts.lounge_sofa ?? 0) > 0) {
+    if (
+      ((furnCounts.coffee_machine ?? 0) > 0 ||
+        (furnCounts.espresso_bar ?? 0) > 0 ||
+        (furnCounts.water_cooler ?? 0) > 0) &&
+      (furnCounts.lounge_sofa ?? 0) > 0
+    ) {
       synergyPoints += 15;
       synergyNotes.push('Coffee + sofa recovery combo (+15)');
     }
-    if ((furnCounts.arcade_cabinet ?? 0) > 0 || (furnCounts.snack_vending ?? 0) > 0) {
+    if (
+      (furnCounts.arcade_cabinet ?? 0) > 0 ||
+      (furnCounts.arcade_twin ?? 0) > 0 ||
+      (furnCounts.snack_vending ?? 0) > 0
+    ) {
       synergyPoints += 7;
       synergyNotes.push('Recreation & snack bar (+7)');
     }
   } else if (roomType === 'management') {
-    if ((furnCounts.exec_desk ?? 0) > 0 && ((furnCounts.bookshelf ?? 0) > 0 || (furnCounts.meeting_table ?? 0) > 0 || (furnCounts.filing_cabinet ?? 0) > 0)) {
+    if (
+      (furnCounts.exec_desk ?? 0) > 0 &&
+      ((furnCounts.bookshelf ?? 0) > 0 ||
+        (furnCounts.meeting_table ?? 0) > 0 ||
+        (furnCounts.filing_cabinet ?? 0) > 0 ||
+        (furnCounts.trophy_case ?? 0) > 0)
+    ) {
       synergyPoints += 11;
       synergyNotes.push('Executive leadership suite (+11)');
     }

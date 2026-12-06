@@ -1,6 +1,7 @@
 import React from 'react';
 import { Archive, Move, RotateCw, Trash2, X } from 'lucide-react';
 import { PROFESSION_META, SPECIALIZATION_META } from '../../data/names';
+import { PRICING_CONFIG, calculateFurnitureResaleValue } from '../../data/pricingConfig';
 import { getCatalogItem } from '../../simulation/office/gridSystem';
 import { Employee, EmployeeSkills, GameState } from '../../types';
 
@@ -38,7 +39,7 @@ export const InspectorCard: React.FC<InspectorCardProps> = ({
   if (!emp && !furn) return null;
 
   const positionClass =
-    'absolute inset-x-2 bottom-14 sm:inset-x-auto sm:right-4 sm:top-4 sm:bottom-auto z-20 sm:w-72 max-h-[55dvh] sm:max-h-[60dvh] overflow-y-auto bg-[#151c27]/95 border border-[#2d394e] rounded-lg p-3.5 space-y-2.5 shadow-lg';
+    'absolute inset-x-2 bottom-16 sm:inset-x-auto sm:right-4 sm:top-4 sm:bottom-auto z-20 sm:w-72 max-h-[55dvh] sm:max-h-[62dvh] overflow-y-auto pixel-panel p-3.5 space-y-2.5';
 
   if (emp) {
     const meta = PROFESSION_META[emp.profession];
@@ -59,13 +60,13 @@ export const InspectorCard: React.FC<InspectorCardProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close inspector"
-            className="p-1.5 text-slate-400 hover:text-white cursor-pointer shrink-0"
+            className="min-h-[36px] min-w-[36px] flex items-center justify-center text-slate-400 hover:text-white cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="text-xs text-slate-300 space-y-1 font-mono-tabular">
+        <div className="pixel-inset p-2.5 text-xs text-slate-300 space-y-1 font-mono-tabular">
           <div className="flex justify-between gap-2">
             <span className="text-slate-400 font-sans">Team</span>
             <span className="font-sans text-white truncate max-w-[150px]">
@@ -97,9 +98,9 @@ export const InspectorCard: React.FC<InspectorCardProps> = ({
         <button
           type="button"
           onClick={() => onTrainEmployee(emp.id, meta.primarySkill)}
-          className="w-full min-h-[38px] py-2 bg-[#232f42] hover:bg-[#2d3d56] text-xs font-medium text-white rounded cursor-pointer"
+          className="pixel-btn w-full min-h-[40px] py-2 bg-[#232f42] hover:bg-[#2d3d56] border border-[#364763] text-xs font-medium text-white cursor-pointer"
         >
-          Train {meta.primarySkill} ($900)
+          Train {meta.primarySkill} (${PRICING_CONFIG.staff.trainingWorkshopCost.toLocaleString()})
         </button>
       </div>
     );
@@ -110,7 +111,7 @@ export const InspectorCard: React.FC<InspectorCardProps> = ({
     const assigned = furn.assignedEmployeeId
       ? gameState.employees.find((e) => e.id === furn.assignedEmployeeId)
       : null;
-    const resale = Math.round(def.cost * 0.6);
+    const resale = calculateFurnitureResaleValue(def.cost);
 
     return (
       <div className={positionClass}>
@@ -123,7 +124,7 @@ export const InspectorCard: React.FC<InspectorCardProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close inspector"
-            className="p-1.5 text-slate-400 hover:text-white cursor-pointer shrink-0"
+            className="min-h-[36px] min-w-[36px] flex items-center justify-center text-slate-400 hover:text-white cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -143,7 +144,7 @@ export const InspectorCard: React.FC<InspectorCardProps> = ({
           <button
             type="button"
             onClick={() => onMoveFurnitureStart(furn.id)}
-            className="min-h-[38px] py-1.5 px-2.5 bg-[#232f42] hover:bg-[#2d3d56] text-xs text-white rounded flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+            className="pixel-btn min-h-[40px] py-1.5 px-2.5 bg-[#232f42] hover:bg-[#2d3d56] border border-[#34445e] text-xs text-white flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
           >
             <Move className="w-3.5 h-3.5 shrink-0" />
             <span>Move</span>
@@ -153,7 +154,7 @@ export const InspectorCard: React.FC<InspectorCardProps> = ({
               type="button"
               onClick={() => onRotateFurniture(furn.id)}
               aria-label="Rotate furniture"
-              className="min-h-[38px] py-1.5 px-2.5 bg-[#232f42] hover:bg-[#2d3d56] text-xs text-white rounded flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+              className="pixel-btn min-h-[40px] py-1.5 px-2.5 bg-[#232f42] hover:bg-[#2d3d56] border border-[#34445e] text-xs text-white flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
             >
               <RotateCw className="w-3.5 h-3.5 shrink-0" />
               <span>Rotate</span>
@@ -166,7 +167,7 @@ export const InspectorCard: React.FC<InspectorCardProps> = ({
               onClose();
             }}
             aria-label="Store furniture in inventory"
-            className="min-h-[38px] py-1.5 px-2.5 bg-[#232f42] hover:bg-[#2d3d56] text-xs text-amber-200 rounded flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+            className="pixel-btn min-h-[40px] py-1.5 px-2.5 bg-[#232f42] hover:bg-[#2d3d56] border border-[#34445e] text-xs text-amber-200 flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
           >
             <Archive className="w-3.5 h-3.5 shrink-0" />
             <span>Store</span>
@@ -178,7 +179,7 @@ export const InspectorCard: React.FC<InspectorCardProps> = ({
               onClose();
             }}
             aria-label="Sell furniture"
-            className="min-h-[38px] py-1.5 px-2.5 bg-red-900/50 hover:bg-red-800/60 text-xs text-red-200 rounded flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+            className="pixel-btn min-h-[40px] py-1.5 px-2.5 bg-red-900/50 hover:bg-red-800/60 border border-red-700/60 text-xs text-red-200 flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5 shrink-0" />
             <span>Sell</span>

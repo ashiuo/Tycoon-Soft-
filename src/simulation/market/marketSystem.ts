@@ -2,6 +2,7 @@ import { DISTRIBUTION_CHANNELS, PUBLISHER_OFFERS } from '../../data/eras';
 import { GENRES } from '../../data/genres';
 import { COMPETITOR_SEEDS } from '../../data/names';
 import { PLATFORMS } from '../../data/platforms';
+import { PRICING_CONFIG } from '../../data/pricingConfig';
 import {
   CompanyInfo,
   CompetitorActiveProject,
@@ -64,7 +65,7 @@ function buildCompetitorProject(
     platformId: plat.id,
     progressPct: 10,
     targetQuality,
-    marketingBudget: Math.round(comp.marketingPower * 180),
+    marketingBudget: Math.round(comp.marketingPower * PRICING_CONFIG.market.competitorMarketingPerPower),
   };
 }
 
@@ -167,7 +168,10 @@ export function calculateWeeklyGameSales(
   const competitionMod = getCompetitorPressureMultiplier(game, market, currentDay);
 
   // Price elasticity relative to era/platform standard
-  const idealPrice = era.startYear >= 2010 && platform?.category === 'mobile' ? 10 : 45;
+  const idealPrice =
+    era.startYear >= 2010 && platform?.category === 'mobile'
+      ? PRICING_CONFIG.market.idealMobileRetailPrice
+      : PRICING_CONFIG.market.idealStandardRetailPrice;
   const priceRatio = game.retailPrice / idealPrice;
   const priceElasticity =
     priceRatio <= 1
@@ -183,7 +187,7 @@ export function calculateWeeklyGameSales(
   // Decay over 10 weeks (week 0 = launch surge)
   const decay = Math.exp(-0.34 * weekNumberFromLaunch);
 
-  const baseWeeklyUnits = 420 * era.marketSizeMultiplier * (0.65 + platformShare * 1.4);
+  const baseWeeklyUnits = PRICING_CONFIG.market.baseWeeklyUnits * era.marketSizeMultiplier * (0.65 + platformShare * 1.4);
   const units = Math.max(
     12,
     Math.round(

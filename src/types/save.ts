@@ -1,3 +1,4 @@
+import { DevRuntimeOverrides } from './dev';
 import { FinancialState } from './economy';
 import { DevTeam, Employee, RecruitmentCandidate } from './employee';
 import { GameEngineDef } from './history';
@@ -43,6 +44,7 @@ export interface GameState {
   finance: FinancialState;
   market: MarketState;
   lastPlayedAt: number;
+  devOverrides?: DevRuntimeOverrides;
 }
 
 export interface SaveSlotMeta {

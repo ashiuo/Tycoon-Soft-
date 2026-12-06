@@ -15,7 +15,9 @@ Studio Tycoon is an open-ended business and technology-industry management simul
 | IndexedDB saves & v1/v2->v3 migration | Implemented | Non-destructive validation, ID counter synchronization across active & stored items |
 | Furniture inventory (Store/Retrieve) | Implemented | Store without refund/upkeep, free Retrieve preserving IDs, 60% resale |
 | Drag room drawing & undo/redo | Implemented | Drag room zones & walled rooms, room editing/resizing, 40-step Undo/Redo, 5 wall & 10 floor materials |
-| Expanded animations & particles | Planned (Phase 3) | Basic walking/working/resting sprites & bubbles implemented |
+| Expanded animations & particles | Implemented | Role-specific poses, lighting indicators, capped reduced-motion pixel particles |
+| Developer God Mode & sandbox | Implemented | Opt-in dev panel, isolated `__dev_test_sandbox__`, real diagnostics |
+| Economy price architecture | Implemented | Centralized `pricingConfig.ts` without changing baseline economic values |
 | Hardware R&D & manufacturing | Planned (Phase 5) | Long-term modular BOM & prototyping system |
 | Servers & online live services | Planned (Phase 6) | Server rental/ownership, outages, MMO/live-ops |
 | Multi-division enterprise | Planned (Phase 7) | Cross-division economics & external publishing |
@@ -34,10 +36,13 @@ Studio Tycoon is an open-ended business and technology-industry management simul
 - **Construction History (Undo / Redo)**: Bounded 40-step session history reversing/reapplying both world tiles/furniture and exact financial ledger entries without duplicating transactions or orphaning assignments.
 - **Expanded Materials & Decor**: Additional historical floors (10 interior materials), 5 wall finishes, and 10 new era-gated furniture/decor items.
 
-### Phase 3 — Visual Refinement (Next)
-- Crisp pixel-art asset expansion, richer activity-driven employee animations (typing, drawing, sound mixing, testing, conversations, celebrations, fatigue), and restrained, performance-conscious, reduced-motion-safe pixel particles decoupled from simulation logic.
+### Phase 3 — Visual Upgrade + Developer God Mode (Completed)
+- **Pixel-Art UI & Expanded Furniture**: `Silkscreen` pixel display accent + tactile stepped pixel panels, 8 new era-gated furniture pieces (31 total), and era-aware sprite/material previewer.
+- **Activity-Driven Employee Animations & Particles**: Pure visual pose/facing derivation (`employeeAnimator.ts`), ambient lamp/monitor/server LED glow, and capped reduced-motion-safe pixel particles (`particleSystem.ts`).
+- **Developer God Mode & Save Isolation**: Disabled-by-default developer testing console isolated onto `__dev_test_sandbox__`, live save auto-save protection, and real state/FPS diagnostics.
+- **Pricing Centralization**: `src/data/pricingConfig.ts` centralizing construction, salary/staff, operating, research, and engine build pricing formulas for future balancing.
 
-### Phase 4 — Deeper Studio Operations
+### Phase 4 — Deeper Studio Operations & Price Balancing (Next)
 - Contract gigs, richer publisher/distribution negotiations, competitor studio counter-programming, and milestone industry events.
 
 ### Phase 5 — Hardware Development and Manufacturing

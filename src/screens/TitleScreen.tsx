@@ -68,14 +68,14 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ onStartNewGame, onLoad
         {/* Left Column: New Studio Setup */}
         <form
           onSubmit={handleSubmit}
-          className="lg:col-span-7 min-w-0 w-full bg-[#151c27] border border-[#283345] rounded-lg p-4 sm:p-6 flex flex-col gap-5"
+          className="lg:col-span-7 min-w-0 w-full pixel-panel p-4 sm:p-6 flex flex-col gap-5"
         >
           <div className="space-y-4">
             <div>
-              <p className="text-xs font-medium text-amber-400 tracking-wide">
+              <p className="text-xs font-medium text-amber-400">
                 Business & Game Development Simulation
               </p>
-              <h1 className="font-display text-2xl sm:text-3xl font-bold text-white mt-1">
+              <h1 className="font-pixel text-2xl sm:text-3xl font-bold text-white mt-1.5 tracking-tight">
                 Studio Tycoon
               </h1>
               <p className="text-xs sm:text-sm text-slate-400 mt-1.5 leading-relaxed">
@@ -83,7 +83,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ onStartNewGame, onLoad
               </p>
             </div>
 
-            <div className="space-y-4 pt-3 border-t border-[#242e3f]">
+            <div className="space-y-4 pt-3 border-t-2 border-[#232e42]">
               <div>
                 <label htmlFor="company-name" className="block text-xs font-medium text-slate-300 mb-1.5">
                   Company Name
@@ -95,7 +95,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ onStartNewGame, onLoad
                   value={companyName}
                   onChange={(e) => setCompanyName(e.target.value)}
                   onFocus={handleInputFocus}
-                  className="w-full min-h-[42px] px-3.5 py-2.5 bg-[#0f141c] border border-[#2d394e] rounded text-sm text-white focus:outline-none focus:border-amber-500"
+                  className="w-full min-h-[44px] px-3.5 py-2.5 pixel-inset text-sm text-white focus:outline-none focus:border-amber-500"
                   placeholder="Enter studio name..."
                 />
               </div>
@@ -124,10 +124,10 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ onStartNewGame, onLoad
                       key={yr}
                       type="button"
                       onClick={() => setStartYear(yr)}
-                      className={`px-2.5 py-1.5 min-h-[34px] text-xs font-mono-tabular rounded border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      className={`pixel-btn px-2.5 py-1.5 min-h-[38px] text-xs font-mono-tabular border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                         startYear === yr
-                          ? 'bg-[#e07a38] text-slate-950 border-[#e07a38] font-semibold'
-                          : 'bg-[#0f141c] text-slate-300 border-[#283345] hover:border-slate-500'
+                          ? 'bg-[#e07a38] text-slate-950 border-[#f59e0b] font-semibold'
+                          : 'bg-[#0d1219] text-slate-300 border-[#283345] hover:border-slate-500'
                       }`}
                     >
                       {yr}
@@ -137,7 +137,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ onStartNewGame, onLoad
               </div>
 
               {/* Historical Era Preview */}
-              <div className="bg-[#0f141c] border border-[#242e3f] rounded p-3.5 space-y-2">
+              <div className="pixel-inset p-3.5 space-y-2">
                 <div className="text-xs font-semibold text-slate-200">{era.name}</div>
                 <p className="text-xs text-slate-400 leading-relaxed">{era.description}</p>
                 <div className="text-xs text-slate-400 pt-1 break-words">
@@ -158,10 +158,10 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ onStartNewGame, onLoad
                       key={cap.value}
                       type="button"
                       onClick={() => setStartingCapital(cap.value)}
-                      className={`p-2.5 min-h-[44px] rounded border text-left transition-colors cursor-pointer ${
+                      className={`pixel-btn p-2.5 min-h-[44px] border-2 text-left transition-colors cursor-pointer ${
                         startingCapital === cap.value
                           ? 'bg-[#1d2738] border-[#e07a38] text-white'
-                          : 'bg-[#0f141c] border-[#283345] text-slate-300 hover:border-slate-500'
+                          : 'bg-[#0d1219] border-[#232e42] text-slate-300 hover:border-slate-500'
                       }`}
                     >
                       <div className="text-xs font-semibold font-mono-tabular">
@@ -177,7 +177,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ onStartNewGame, onLoad
 
           <button
             type="submit"
-            className="w-full min-h-[44px] py-3 px-4 bg-[#e07a38] hover:bg-[#ea8748] text-slate-950 font-semibold text-sm rounded transition-colors flex items-center justify-center gap-2 cursor-pointer"
+            className="pixel-btn w-full min-h-[46px] py-3 px-4 bg-[#e07a38] hover:bg-[#ea8748] border-2 border-[#f59e0b] text-slate-950 font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer"
           >
             <Play className="w-4 h-4 shrink-0" />
             <span>Start Studio in {startYear}</span>
@@ -185,9 +185,9 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ onStartNewGame, onLoad
         </form>
 
         {/* Right Column: Saved Studios (IndexedDB) */}
-        <div className="lg:col-span-5 min-w-0 w-full bg-[#151c27] border border-[#283345] rounded-lg p-4 sm:p-6 flex flex-col">
-          <div className="flex items-center justify-between pb-3 border-b border-[#242e3f]">
-            <h2 className="font-display text-base font-semibold text-white">Saved Studios</h2>
+        <div className="lg:col-span-5 min-w-0 w-full pixel-panel p-4 sm:p-6 flex flex-col">
+          <div className="flex items-center justify-between pb-3 border-b-2 border-[#232e42]">
+            <h2 className="font-pixel text-sm font-bold text-white">Saved Studios</h2>
             <span className="text-xs font-mono-tabular text-slate-400">
               {saves.length} {saves.length === 1 ? 'slot' : 'slots'}
             </span>
@@ -205,7 +205,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ onStartNewGame, onLoad
               saves.map((slot) => (
                 <div
                   key={slot.slotId}
-                  className="bg-[#0f141c] border border-[#242e3f] rounded p-3.5 space-y-2.5"
+                  className="pixel-inset p-3.5 space-y-2.5"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -229,14 +229,14 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ onStartNewGame, onLoad
                           <button
                             type="button"
                             onClick={() => handleDelete(slot.slotId)}
-                            className="px-2.5 py-1.5 min-h-[34px] text-xs bg-red-600 text-white rounded hover:bg-red-500 cursor-pointer"
+                            className="pixel-btn px-2.5 py-1.5 min-h-[38px] text-xs bg-red-600 text-white hover:bg-red-500 cursor-pointer"
                           >
                             Confirm Delete
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(null)}
-                            className="px-2.5 py-1.5 min-h-[34px] text-xs text-slate-300 hover:text-white cursor-pointer"
+                            className="pixel-btn px-2.5 py-1.5 min-h-[38px] text-xs text-slate-300 hover:text-white cursor-pointer"
                           >
                             Cancel
                           </button>
@@ -247,14 +247,14 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ onStartNewGame, onLoad
                             type="button"
                             onClick={() => setConfirmDeleteId(slot.slotId)}
                             aria-label={`Delete ${slot.companyName}`}
-                            className="p-2 text-slate-400 hover:text-red-400 transition-colors cursor-pointer"
+                            className="min-h-[38px] min-w-[38px] flex items-center justify-center text-slate-400 hover:text-red-400 transition-colors cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
                           <button
                             type="button"
                             onClick={() => onLoadSave(slot.slotId)}
-                            className="px-3 py-1.5 min-h-[34px] bg-[#232f42] hover:bg-[#2d3c54] text-slate-100 text-xs font-medium rounded flex items-center gap-1.5 cursor-pointer"
+                            className="pixel-btn px-3 py-1.5 min-h-[38px] bg-[#232f42] hover:bg-[#2d3c54] text-slate-100 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
                           >
                             <FolderOpen className="w-3.5 h-3.5" />
                             <span>Continue</span>

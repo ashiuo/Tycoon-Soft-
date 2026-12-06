@@ -404,9 +404,12 @@ export function stepEmployeesDaily(
   const restSpots = office.furniture.filter(
     (f) =>
       f.type === 'coffee_machine' ||
+      f.type === 'espresso_bar' ||
+      f.type === 'water_cooler' ||
       f.type === 'lounge_sofa' ||
       f.type === 'snack_vending' ||
-      f.type === 'arcade_cabinet'
+      f.type === 'arcade_cabinet' ||
+      f.type === 'arcade_twin'
   );
   const meetingTables = office.furniture.filter((f) => f.type === 'meeting_table');
   const restRoomQuality = computeRoomQuality(office, 'rest', employees);
@@ -418,6 +421,8 @@ export function stepEmployeesDaily(
       f.type === 'potted_plant' ||
       f.type === 'floor_lamp' ||
       f.type === 'game_poster' ||
+      f.type === 'trophy_case' ||
+      f.type === 'studio_banner' ||
       f.type === 'ergo_chair'
   ).length;
 
