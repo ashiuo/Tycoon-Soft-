@@ -1,64 +1,85 @@
+Revise the existing Task 002 proposal in "docs/latest-answer.md".
 
-Continue the Studio Tycoon architecture work.
+Read the current proposal and the existing finance, pricing, market, and save architecture before editing.
 
-Read first:
+Correct these five issues
 
-- "docs/latest-prompt.md" — Task 001 economic audit.
-- "docs/latest-answer.md" — if it exists.
-- Relevant sections of "docs/PROJECT_VISION_AND_ROADMAP.md".
+1. Publisher accounting
+Define the exact revenue waterfall:
 
-Approved architectural decisions
+- Gross customer sales.
+- Store/platform share.
+- Distribution share.
+- Publisher share.
+- Publisher advance recoupment.
+- Studio cash receipts and royalty payouts.
 
-Record these decisions exactly:
+Track outstanding advances as liabilities. Prevent double counting. Specify how negative or exhausted balances are handled.
 
-1. Historical prices use nominal historical USD, with separate economic indices for labor, property, hardware, and publishing.
-2. Salaries adjust gradually each year. Include level-up raises and avoid sudden era-transition jumps.
-3. Publisher advances are recoupable. Track outstanding advances as liabilities and recover them from the agreed publisher revenue share before normal royalty payouts.
-4. Project budgets are production budgets. They must influence quality, scope, and outcomes; spending more must not guarantee success.
-5. Track monthly expenses separately (payroll, rent, utilities, maintenance, licenses, interest), while keeping the UI summary clean and expandable.
-6. Equipment supports manual refurbishment and optional automatic maintenance, controlled by the player.
-7. Monthly financial summaries use running accumulators and remain exact regardless of transaction volume.
+2. Financial accounting
+Separate:
 
-Task 002 — Proposal only
+- Cash flow.
+- Operating revenue and expenses.
+- Capital expenditure.
+- Assets and depreciation.
+- Debt and liabilities.
 
-Prepare a technical proposal for the historical economy and pricing foundation.
+Furniture and construction purchases must not automatically become monthly operating expenses. Define how these transactions affect cash and profit.
 
-Cover:
+3. Monthly financial accumulator
+Specify a reliable running monthly accumulator independent of the 400-entry display ledger limit.
 
-- Historical economic indices and year-based price calculations, 1980–2025.
-- Salaries, property/rent, hardware, software, publishing and operating costs.
-- Furniture, construction materials, renovation, expansion, demolition, depreciation and maintenance.
-- Clear separation of capital expenditure and operating expenditure.
-- Compatibility with existing project budgets, finance ledger and publisher accounting.
-- Exact proposed files, interfaces, formulas and data structures.
-- Save compatibility and whether a future schema migration is necessary.
-- Deterministic tests and historical scenario tests for 1985, 2000 and 2025.
-- Staged implementation order and rollback/baseline compatibility.
-- Remaining design decisions requiring approval.
+Define how every transaction category affects:
 
-Do not invent historical figures without explaining their source or modeling assumptions. Identify uncertain values and propose configurable estimates.
+- Cash.
+- Revenue.
+- Expenses.
+- Capital expenditure.
+- Liabilities.
+- Monthly profit and loss.
+
+Loans, initial capital and publisher advances must not be misclassified as sales revenue.
+
+4. Project budget accounting
+Define the distinction between:
+
+- Approved production budget.
+- Reserved funds.
+- Actual expenditure.
+- Daily production spending.
+- Remaining budget.
+
+Explain how the project budget affects development and quality without charging the same money twice. Specify cancellation and completion treatment.
+
+5. Historical price calibration
+Define how current catalog prices map to a documented reference year, preferably 2000, before applying historical indices.
+
+Do not assume existing prices are already year-2000 prices. Explain the calibration process, assumptions, and treatment of unknown historical prices.
+
+Additional correction
+
+Do not automatically use the property index for utilities and software licenses. Define separate indices or explicit relationships for utilities, software, internet and other operating costs.
+
+Requirements
+
+- Preserve the seven approved architectural decisions.
+- Keep the historical economy foundation modular and deterministic.
+- Identify exact proposed files, interfaces, formulas and migration implications.
+- Preserve existing saves and baseline gameplay during staged rollout.
+- Include tests for 1985, 2000 and 2025, plus accounting invariants.
+- Clearly list unresolved decisions requiring approval.
 
 Strict limits
 
-- Do not implement anything.
-- Do not change existing prices, formulas, progression or gameplay.
-- Do not modify save data or schema.
+- Documentation only.
+- Do not modify game code, prices, formulas, progression or save schema.
 - Do not implement insurance.
-- Do not start Phase 4.
-- Do not overwrite existing documentation.
+- Do not begin Phase 4.
+- Preserve unrelated documentation.
 
-Output
+Update "docs/latest-answer.md". Commit the documentation change to "main" only if Git access and repository state permit it.
 
-Append the approved decisions and complete Task 002 proposal to "docs/latest-answer.md". Create the file if missing; preserve existing content if present.
+Report the changed files, exact commit hash if committed, and confirmation that no game code or prices changed.
 
-Commit documentation changes to "main" only if Git access is available and the repository state is safe. Otherwise, report the limitation clearly. Never claim a commit that did not happen.
-
-Report:
-
-1. Files read.
-2. Files changed.
-3. Confirmation that no game code or prices changed.
-4. Commit hash, if actually committed.
-5. Any unresolved questions.
-
-Keep the proposal focused and technically precise. ChatGPT will review it before implementation.
+Keep the revision precise. Do not repeat the entire Task 001 audit.
