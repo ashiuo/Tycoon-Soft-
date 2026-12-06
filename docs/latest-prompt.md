@@ -1,85 +1,50 @@
-Revise the existing Task 002 proposal in "docs/latest-answer.md".
+Task 002 — Final Accounting Reconciliation
 
-Read the current proposal and the existing finance, pricing, market, and save architecture before editing.
+Revise "docs/latest-answer.md" only.
 
-Correct these five issues
+Resolve the remaining accounting ambiguities before implementation:
 
-1. Publisher accounting
-Define the exact revenue waterfall:
+1. Publisher advances
+   
+   - Treat the advance as cash received and a publisher-advance liability.
+   - Recoup it exclusively from the publisher's agreed royalty share.
+   - The publisher retains the recouped share until the advance is recovered.
+   - The studio receives its normal net share during recoupment.
+   - Reduce the liability by the amount recouped.
+   - Recognize the corresponding sales revenue without counting the original advance as revenue twice.
+   - Include a numerical example covering the advance, weekly sales, publisher share, studio cash receipt, and remaining liability.
 
-- Gross customer sales.
-- Store/platform share.
-- Distribution share.
-- Publisher share.
-- Publisher advance recoupment.
-- Studio cash receipts and royalty payouts.
+2. Research and development
+   
+   - Default technology research and proprietary engine development to R&D expenses when paid.
+   - Do not classify research automatically as CapEx.
+   - Define a separate capitalization rule only if a clearly identifiable asset is created.
+   - Keep project production spending distinct from research spending.
 
-Track outstanding advances as liabilities. Prevent double counting. Specify how negative or exhausted balances are handled.
+3. Project spending
+   
+   - Deduct actual daily production spending from cash on the simulation day it occurs.
+   - Update the monthly accumulator on that same day.
+   - Permit compact weekly or monthly ledger presentation without delaying accounting updates.
+   - Preserve exact cancellation and completion accounting.
 
-2. Financial accounting
-Separate:
+4. Asset register
+   
+   - Define separate asset treatment for construction improvements, furniture, and equipment.
+   - Specify useful-life assumptions, depreciation, disposal, resale, and refurbishment.
+   - Do not depreciate ordinary expenses or assets that the game does not actually track.
 
-- Cash flow.
-- Operating revenue and expenses.
-- Capital expenditure.
-- Assets and depreciation.
-- Debt and liabilities.
+5. Financial classification
+   
+   - Classify loan interest as a financing expense, separate from operating expenses.
+   - Define operating profit, depreciation, interest, and net profit consistently.
+   - Ensure every transaction category has one unambiguous effect on cash, profit, assets, liabilities, or equity.
 
-Furniture and construction purchases must not automatically become monthly operating expenses. Define how these transactions affect cash and profit.
+6. Historical calibration
+   
+   - Clearly label economic index values as configurable game estimates, not verified historical statistics.
+   - Document the assumptions and identify which values require later calibration.
 
-3. Monthly financial accumulator
-Specify a reliable running monthly accumulator independent of the 400-entry display ledger limit.
+Preserve the seven approved architectural decisions and the existing staged rollout.
 
-Define how every transaction category affects:
-
-- Cash.
-- Revenue.
-- Expenses.
-- Capital expenditure.
-- Liabilities.
-- Monthly profit and loss.
-
-Loans, initial capital and publisher advances must not be misclassified as sales revenue.
-
-4. Project budget accounting
-Define the distinction between:
-
-- Approved production budget.
-- Reserved funds.
-- Actual expenditure.
-- Daily production spending.
-- Remaining budget.
-
-Explain how the project budget affects development and quality without charging the same money twice. Specify cancellation and completion treatment.
-
-5. Historical price calibration
-Define how current catalog prices map to a documented reference year, preferably 2000, before applying historical indices.
-
-Do not assume existing prices are already year-2000 prices. Explain the calibration process, assumptions, and treatment of unknown historical prices.
-
-Additional correction
-
-Do not automatically use the property index for utilities and software licenses. Define separate indices or explicit relationships for utilities, software, internet and other operating costs.
-
-Requirements
-
-- Preserve the seven approved architectural decisions.
-- Keep the historical economy foundation modular and deterministic.
-- Identify exact proposed files, interfaces, formulas and migration implications.
-- Preserve existing saves and baseline gameplay during staged rollout.
-- Include tests for 1985, 2000 and 2025, plus accounting invariants.
-- Clearly list unresolved decisions requiring approval.
-
-Strict limits
-
-- Documentation only.
-- Do not modify game code, prices, formulas, progression or save schema.
-- Do not implement insurance.
-- Do not begin Phase 4.
-- Preserve unrelated documentation.
-
-Update "docs/latest-answer.md". Commit the documentation change to "main" only if Git access and repository state permit it.
-
-Report the changed files, exact commit hash if committed, and confirmation that no game code or prices changed.
-
-Keep the revision precise. Do not repeat the entire Task 001 audit.
+Do not modify source code, prices, formulas, progression, save schemas, or game behavior. Do not begin implementation. Update "docs/latest-answer.md" and provide a concise report of the exact changes.
