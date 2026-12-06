@@ -90,10 +90,10 @@ export const FinancePanel: React.FC<FinancePanelProps> = ({
           </button>
           <button
             type="button"
-            disabled={gameState.finance.debt <= 0 || gameState.finance.cash < 5000}
+            disabled={gameState.finance.debt <= 0 || gameState.finance.cash < Math.min(10000, gameState.finance.debt)}
             onClick={() => onRepayLoan(Math.min(10000, gameState.finance.debt))}
             className={`px-3 py-1.5 text-xs font-medium rounded border ${
-              gameState.finance.debt > 0 && gameState.finance.cash >= 5000
+              gameState.finance.debt > 0 && gameState.finance.cash >= Math.min(10000, gameState.finance.debt)
                 ? 'bg-[#1a2434] border-emerald-600/60 text-emerald-300 hover:bg-emerald-900/30 cursor-pointer'
                 : 'bg-[#141a24] border-[#222c3c] text-slate-500 cursor-not-allowed'
             }`}

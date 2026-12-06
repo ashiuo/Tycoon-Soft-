@@ -9,9 +9,17 @@ import {
   SaveRecord,
   SaveSlotMeta,
 } from '../types';
-import { getDefaultSpecialization } from '../simulation/employees/employeeSystem';
+import { getDefaultSpecialization, syncEmployeeIdCounter } from '../simulation/employees/employeeSystem';
+import { syncTransactionIdCounter } from '../simulation/economy/financeSystem';
+import { syncMarketEventIdCounter } from '../simulation/market/marketSystem';
+import { syncFurnitureIdCounter } from '../simulation/office/gridSystem';
+import { syncProjectIdCounter } from '../simulation/projects/projectSystem';
 
 const DB_NAME = 'studio_tycoon_db';
+/**
+ * Physical IndexedDB database/object-store version.
+ * Independent from SAVE_SCHEMA_VERSION (which tracks application JSON payload migrations).
+ */
 const DB_VERSION = 1;
 const STORE_NAME = 'saves';
 
@@ -123,18 +131,54 @@ export function migrateSaveState(rawState: GameState): GameState {
     activeProject: comp.activeProject ?? null,
   }));
 
-  return {
+  const activeResearch = rawState.research?.activeResearch
+    ? {
+        ...rawState.research.activeResearch,
+        assignedTeamId: rawState.research.activeResearch.assignedTeamId ?? null,
+      }
+    : null;
+
+  const availableEngines = (rawState.research?.availableEngines ?? []).map((eng) => ({
+    ...eng,
+    version: eng.version ?? 1,
+  }));
+
+  const migrated: GameState = {
     ...rawState,
     version: SAVE_SCHEMA_VERSION,
     employees,
     teams,
     projects,
     releasedGames,
+    research: {
+      unlockedTechIds: rawState.research?.unlockedTechIds ?? [],
+      activeResearch,
+      availableEngines,
+    },
+    finance: {
+      ...rawState.finance,
+      ledger: Array.isArray(rawState.finance?.ledger) ? rawState.finance.ledger : [],
+      monthlyHistory: Array.isArray(rawState.finance?.monthlyHistory)
+        ? rawState.finance.monthlyHistory
+        : [],
+    },
     market: {
       ...rawState.market,
       competitors,
+      events: Array.isArray(rawState.market?.events) ? rawState.market.events : [],
     },
   };
+
+  syncAllIdCountersFromState(migrated);
+  return migrated;
+}
+
+export function syncAllIdCountersFromState(state: GameState): void {
+  syncFurnitureIdCounter(state.office?.furniture ?? []);
+  syncEmployeeIdCounter(state.employees ?? []);
+  syncProjectIdCounter(state.projects ?? [], state.releasedGames ?? []);
+  syncTransactionIdCounter(state.finance?.ledger ?? []);
+  syncMarketEventIdCounter(state.market?.events ?? []);
 }
 
 export async function saveGameToSlot(slotId: string, state: GameState): Promise<SaveSlotMeta> {

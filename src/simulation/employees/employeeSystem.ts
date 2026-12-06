@@ -25,6 +25,17 @@ import { computeRoomQuality, findWalkablePath } from '../office/gridSystem';
 
 let empSeq = 0;
 
+export function syncEmployeeIdCounter(employees: Array<{ id: string }>): void {
+  let maxId = empSeq;
+  for (const emp of employees) {
+    if (emp.id.startsWith('emp_')) {
+      const n = Number(emp.id.slice(4));
+      if (Number.isFinite(n) && n > maxId) maxId = n;
+    }
+  }
+  empSeq = maxId;
+}
+
 function nextEmployeeId(): string {
   empSeq += 1;
   return `emp_${empSeq}`;

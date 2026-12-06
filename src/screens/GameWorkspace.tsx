@@ -103,12 +103,21 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
 
+  const gameStateRef = useRef(gameState);
+  gameStateRef.current = gameState;
+
   const toastTimerRef = useRef<number | null>(null);
   const notify = (msg: string) => {
     setToast(msg);
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     toastTimerRef.current = window.setTimeout(() => setToast(null), 3200);
   };
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     setGameState(initialState);
@@ -155,10 +164,11 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
 
   useEffect(() => {
     const auto = window.setInterval(() => {
-      saveGameToSlot(gameState.slotId, gameState).catch(() => {});
+      const current = gameStateRef.current;
+      saveGameToSlot(current.slotId, current).catch(() => {});
     }, 45000);
     return () => window.clearInterval(auto);
-  }, [gameState]);
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

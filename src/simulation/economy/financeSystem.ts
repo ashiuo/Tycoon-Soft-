@@ -12,6 +12,16 @@ import {
 
 let txSeq = 0;
 
+export function syncTransactionIdCounter(ledger: Array<{ id: string }>): void {
+  let maxId = txSeq;
+  for (const entry of ledger) {
+    const parts = entry.id.split('_');
+    const last = Number(parts[parts.length - 1]);
+    if (Number.isFinite(last) && last > maxId) maxId = last;
+  }
+  txSeq = maxId;
+}
+
 function nextTxId(day: number): string {
   txSeq += 1;
   return `tx_${day}_${txSeq}`;

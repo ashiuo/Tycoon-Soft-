@@ -48,6 +48,20 @@ const STAGE_ORDER: DevStage[] = [
 
 let projectSeq = 0;
 
+export function syncProjectIdCounter(
+  projects: Array<{ id: string }>,
+  releasedGames: Array<{ id: string }>
+): void {
+  let maxId = projectSeq;
+  for (const item of [...projects, ...releasedGames]) {
+    if (item.id.startsWith('proj_')) {
+      const n = Number(item.id.slice(5));
+      if (Number.isFinite(n) && n > maxId) maxId = n;
+    }
+  }
+  projectSeq = maxId;
+}
+
 function nextProjectId(): string {
   projectSeq += 1;
   return `proj_${projectSeq}`;

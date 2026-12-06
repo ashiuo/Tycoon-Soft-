@@ -1,23 +1,42 @@
-# Studio Tycoon — Architecture & Development Notes
+# Studio Tycoon — Architecture Reference
 
-## Module Separation
+This document reflects the actual implemented codebase architecture.
 
-- `src/types/`: Pure TypeScript domain contracts (time, historical data, office grid, employees, projects, economy, market, versioned saves).
-- `src/data/`: Data-driven catalogs for historical eras (`eras.ts`), platforms (`platforms.ts`), research technologies (`technologies.ts`), genres & features (`genres.ts`), furniture & rooms (`furniture.ts`), and procedural names/competitors (`names.ts`).
-- `src/simulation/`: Headless, framework-agnostic simulation engine (`time/clock.ts`, `history/eraSystem.ts`, `office/gridSystem.ts`, `employees/employeeSystem.ts`, `projects/projectSystem.ts`, `market/marketSystem.ts`, `economy/financeSystem.ts`, `engine/gameEngine.ts`).
-- `src/save/`: Versioned IndexedDB persistence (`indexedDb.ts`) with schema validation and automatic v1 → v2 save migration.
-- `src/canvas/`: Crisp nearest-neighbor Canvas 2D pixel-art renderer (`sprites/pixelSprites.ts`), pure camera pan/zoom helpers (`camera.ts`), and responsive touch/mouse/keyboard viewport (`OfficeCanvas.tsx`).
-- `src/screens/` & `src/components/`: Contrasting high-contrast management panels, modals, and mobile-first responsive HUD.
+## Directory & Layer Separation
 
-## Milestone 2 Status (Implemented & Verified)
+- `src/types/`: Pure TypeScript domain contracts (`time.ts`, `history.ts`, `office.ts`, `employee.ts`, `project.ts`, `economy.ts`, `market.ts`, `save.ts`, barrel `index.ts`).
+- `src/data/`: Historical & gameplay catalogs:
+  - `eras.ts`: `HISTORICAL_ERAS`, `MARKETING_CHANNELS`, `DISTRIBUTION_CHANNELS`, `PUBLISHER_OFFERS`.
+  - `platforms.ts`: Historical computers, consoles, handhelds, and mobile platforms (`techTier`, `releaseYear`, `retireYear`, `genreAffinities`).
+  - `technologies.ts`: 28 technologies across all 9 `TechCategory` disciplines with `techTier` and prerequisites.
+  - `genres.ts`: `GENRES`, `TARGET_AUDIENCES`, `GAME_FEATURES`, `LICENSED_ENGINES`.
+  - `furniture.ts`: `FURNITURE_CATALOG`, `FLOOR_CATALOG`, `ROOM_TYPES_CLEAN`, construction tile costs.
+  - `names.ts`: Procedural employee names, `PROFESSION_META`, `SPECIALIZATION_META` (17 tracks), `TRAIT_META`, `COMPETITOR_SEEDS`.
+- `src/simulation/`: Headless, deterministic simulation modules:
+  - `time/clock.ts`: 30-day months, 12-month years, week/month/year boundary flags.
+  - `history/eraSystem.ts`: Year- and reputation-filtered queries for platforms, techs, features, furniture, engines, distribution channels, and publisher offers.
+  - `office/gridSystem.ts`: 22×16 `OfficeGrid`, structure/floor/room/furniture placement, BFS pathfinding (`findWalkablePath`), multi-factor `computeRoomQuality` across 10 room types, and `syncFurnitureIdCounter`.
+  - `employees/employeeSystem.ts`: Candidate generation, hiring/desk matching, `calculateEmployeeProductivity`, daily fatigue/morale/XP/specialization stepping, meeting-table syncs, smooth animation interpolation, and `syncEmployeeIdCounter`.
+  - `projects/projectSystem.ts`: 7-stage `GameProject` lifecycle, `evaluateTeamForProject`, quality/bug computation, critic reviews, and `syncProjectIdCounter`.
+  - `market/marketSystem.ts`: Weekly unit sales (review curve, trend demand, price elasticity, distribution/publisher reach & cuts, `getCompetitorPressureMultiplier`), active competitor project & R&D simulation, and `syncMarketEventIdCounter`.
+  - `economy/financeSystem.ts`: Immutable ledger transactions (`recordTransaction`), monthly operating cost estimates, P&L closing (`processMonthEndFinances`), studio credit line, and `syncTransactionIdCounter`.
+  - `engine/gameEngine.ts`: Top-level state factory (`createNewGameState`), daily tick orchestrator (`tickSimulationDay`), and validated player actions (construction, staff, multi-team task assignment, projects, research, engines, loans).
+- `src/save/indexedDb.ts`: Local browser persistence using IndexedDB (`studio_tycoon_db`).
+- `src/canvas/`: Nearest-neighbor Canvas 2D sprite renderer (`sprites/pixelSprites.ts`), pure camera pan/zoom helpers (`camera.ts`), and interactive `OfficeCanvas.tsx`.
+- `src/screens/` & `src/components/`: `TitleScreen.tsx`, `GameWorkspace.tsx`, management drawer panels (`BuildPanel`, `StaffPanel`, `ProjectsPanel`, `ResearchPanel`, `MarketPanel`, `FinancePanel`, `GamesCatalogPanel`), and modals (`InspectorCard`, `ReleaseModal`, `SaveLoadModal`).
 
-- **Responsive Interface & Camera Navigation**: Mobile-first portrait and landscape layouts (`360px` through desktop `1920px+`), scrollable company creation with keyboard-aware `scrollIntoView`, horizontal scroll bars for dense tables/tabs, non-overlapping inspector/toasts, and responsive zoom/pan clamping (`ResizeObserver`, pinch-zoom, pointer drag, Arrow/WASD pan).
-- **Multiple Teams & Specializations**: Dedicated development teams (`DevTeam`) with leaders, pace modes (`sustainable`, `focused`, `crunch`), incompatible task assignment guards, 17 `EmployeeSpecialization` tracks, and `evaluateTeamForProject` skill-gap & synergy evaluation.
-- **Room & Equipment Synergies**: Multi-factor equipment/flooring/window synergies across all 10 room types plus overcrowding (`<2.6` tiles/desk) and department mismatch penalties.
-- **Competitor AI, Research & Publishing**: Active competitor projects, R&D progression, hiring/restructuring, rivalry sales pressure, all 9 tech categories with proprietary engine upgrades, distribution channels, and publisher advance/royalty agreements.
-- **IndexedDB Schema v2**: Backward-compatible v1 → v2 migration (`migrateSaveState`) preserving legacy companies, staff, projects, and markets.
+## IndexedDB Persistence & Versioning (`src/save/indexedDb.ts`)
 
-## Planned Next Milestones
+Two distinct version numbers are maintained deliberately:
 
-- **Milestone 3**: Scripted industry milestone events, genre hybrid mastery unlocks, and expanded studio milestones.
-- **Milestone 4**: Multiple studio floors/offices, franchises & sequels, remasters, and hardware manufacturing.
+- **`DB_VERSION` (`1`)**: Physical IndexedDB database/object-store schema version (`studio_tycoon_db`, object store `saves` keyed by `slotId`). Changes only if IndexedDB stores or indexes change.
+- **`SAVE_SCHEMA_VERSION` (`2`)**: Application-level `GameState` payload schema version. Changes when gameplay fields are added or restructured.
+
+`loadGameFromSlot` validates saved records (`version >= 1 && version <= SAVE_SCHEMA_VERSION`), upgrades older records non-destructively via `migrateSaveState`, and calls `syncAllIdCountersFromState` so entity IDs generated after reloading from disk never collide with existing IDs.
+
+## Testing & Quality Gates
+
+- `src/simulation/__tests__/simulation.test.ts`: Core historical rules, financial ledger/P&L, employee productivity & breaks, pathfinding, project scoring/sales, and full loop save/load roundtrip.
+- `src/simulation/__tests__/milestone2.test.ts`: `v1 -> v2` save migration, concurrent multi-team production & incompatible task guards, specializations/crunch, room synergies & penalties, competitor AI rivalry, 9-category research/engine upgrades, and publishing models.
+- `src/canvas/__tests__/cameraAndResponsive.test.ts`: Camera centering/clamping across 5 target viewports and responsive layout anti-regression guards.
+- `src/simulation/__tests__/phase0.test.ts`: Post-load ID collision prevention, defensive save normalization, and edge-case financial loan repayment checks.

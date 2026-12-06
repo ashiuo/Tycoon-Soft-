@@ -16,6 +16,16 @@ import { getAvailablePlatforms } from '../history/eraSystem';
 
 let eventSeq = 0;
 
+export function syncMarketEventIdCounter(events: Array<{ id: string }>): void {
+  let maxId = eventSeq;
+  for (const evt of events) {
+    const parts = evt.id.split('_');
+    const last = Number(parts[parts.length - 1]);
+    if (Number.isFinite(last) && last > maxId) maxId = last;
+  }
+  eventSeq = maxId;
+}
+
 function nextEventId(day: number): string {
   eventSeq += 1;
   return `evt_${day}_${eventSeq}`;

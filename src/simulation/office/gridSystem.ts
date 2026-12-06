@@ -17,6 +17,20 @@ export const OFFICE_GRID_HEIGHT = 16;
 
 let furnitureSeq = 0;
 
+function extractTrailingNumber(id: string, prefix: string): number {
+  if (!id.startsWith(prefix)) return 0;
+  const num = Number(id.slice(prefix.length));
+  return Number.isFinite(num) && num > 0 ? num : 0;
+}
+
+export function syncFurnitureIdCounter(furniture: PlacedFurniture[]): void {
+  let maxId = furnitureSeq;
+  for (const item of furniture) {
+    maxId = Math.max(maxId, extractTrailingNumber(item.id, 'furn_'));
+  }
+  furnitureSeq = maxId;
+}
+
 function nextFurnitureId(): string {
   furnitureSeq += 1;
   return `furn_${furnitureSeq}`;
