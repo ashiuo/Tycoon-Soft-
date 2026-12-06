@@ -1,4 +1,22 @@
-export type FloorType = 'outside' | 'wood' | 'carpet' | 'tile' | 'concrete';
+export type FloorType =
+  | 'outside'
+  | 'wood'
+  | 'carpet'
+  | 'tile'
+  | 'concrete'
+  | 'linoleum'
+  | 'brick_tile'
+  | 'terrazzo'
+  | 'acoustic_panel_floor'
+  | 'premium_parquet'
+  | 'glass_tile';
+
+export type WallMaterialType =
+  | 'drywall'
+  | 'brick'
+  | 'wood_panel'
+  | 'metal'
+  | 'glass_partition';
 
 export type RoomType =
   | 'unassigned'
@@ -25,12 +43,42 @@ export type FurnitureType =
   | 'qa_rig'
   | 'research_terminal'
   | 'exec_desk'
+  | 'reception_desk'
   | 'coffee_machine'
   | 'lounge_sofa'
   | 'potted_plant'
   | 'bookshelf'
   | 'meeting_table'
-  | 'server_rack';
+  | 'server_rack'
+  | 'filing_cabinet'
+  | 'floor_lamp'
+  | 'game_poster'
+  | 'whiteboard_wall'
+  | 'snack_vending'
+  | 'arcade_cabinet'
+  | 'ergo_chair'
+  | 'sound_booth'
+  | 'mocap_rig';
+
+export interface FloorCatalogItem {
+  type: FloorType;
+  name: string;
+  cost: number;
+  availableYear: number;
+  comfortBonus: number;
+  prestigeBonus: number;
+  description: string;
+}
+
+export interface WallMaterialCatalogItem {
+  type: WallMaterialType;
+  name: string;
+  cost: number;
+  availableYear: number;
+  comfortBonus: number;
+  prestigeBonus: number;
+  description: string;
+}
 
 export interface FurnitureCatalogItem {
   type: FurnitureType;
@@ -59,13 +107,30 @@ export interface PlacedFurniture {
   assignedEmployeeId: string | null;
 }
 
+export interface StoredFurnitureItem {
+  id: string;
+  type: FurnitureType;
+  direction: Direction;
+  storedAtDay: number;
+}
+
 export interface OfficeTile {
   x: number;
   y: number;
   floor: FloorType;
   structure: TileStructure;
+  wallMaterial?: WallMaterialType;
   roomType: RoomType;
+  roomId?: string | null;
   isOwned: boolean;
+}
+
+export interface OfficeRoom {
+  id: string;
+  name: string;
+  roomType: RoomType;
+  tiles: Array<{ x: number; y: number }>;
+  wallMaterial: WallMaterialType;
 }
 
 export interface RoomQualitySummary {
@@ -84,5 +149,7 @@ export interface OfficeGrid {
   height: number;
   tiles: OfficeTile[][]; // [y][x]
   furniture: PlacedFurniture[];
+  inventory: StoredFurnitureItem[];
+  rooms: OfficeRoom[];
   expansionLevel: number;
 }

@@ -4,6 +4,7 @@ import {
   Employee,
   GameProject,
   GameState,
+  OfficeTile,
   ReleasedGame,
   SAVE_SCHEMA_VERSION,
   SaveRecord,
@@ -12,7 +13,11 @@ import {
 import { getDefaultSpecialization, syncEmployeeIdCounter } from '../simulation/employees/employeeSystem';
 import { syncTransactionIdCounter } from '../simulation/economy/financeSystem';
 import { syncMarketEventIdCounter } from '../simulation/market/marketSystem';
-import { syncFurnitureIdCounter } from '../simulation/office/gridSystem';
+import {
+  deriveRoomsFromTiles,
+  syncFurnitureIdCounter,
+  syncRoomIdCounter,
+} from '../simulation/office/gridSystem';
 import { syncProjectIdCounter } from '../simulation/projects/projectSystem';
 
 const DB_NAME = 'studio_tycoon_db';
@@ -143,9 +148,44 @@ export function migrateSaveState(rawState: GameState): GameState {
     version: eng.version ?? 1,
   }));
 
+  const rawOffice = rawState.office;
+  const rawInventory = Array.isArray((rawOffice as { inventory?: unknown }).inventory)
+    ? rawOffice.inventory.map((item) => ({
+        ...item,
+        storedAtDay: item.storedAtDay ?? 0,
+      }))
+    : [];
+
+  let nextTiles: OfficeTile[][] = rawOffice.tiles.map((row) =>
+    row.map((t) => ({
+      ...t,
+      wallMaterial: t.wallMaterial ?? 'drywall',
+      roomId: t.roomId ?? null,
+    }))
+  );
+  let nextRooms = Array.isArray((rawOffice as { rooms?: unknown }).rooms)
+    ? rawOffice.rooms.map((r) => ({
+        ...r,
+        wallMaterial: r.wallMaterial ?? 'drywall',
+        tiles: Array.isArray(r.tiles) ? r.tiles : [],
+      }))
+    : null;
+
+  if (!nextRooms) {
+    const derived = deriveRoomsFromTiles(nextTiles);
+    nextTiles = derived.tiles;
+    nextRooms = derived.rooms;
+  }
+
   const migrated: GameState = {
     ...rawState,
     version: SAVE_SCHEMA_VERSION,
+    office: {
+      ...rawOffice,
+      tiles: nextTiles,
+      inventory: rawInventory,
+      rooms: nextRooms,
+    },
     employees,
     teams,
     projects,
@@ -174,7 +214,8 @@ export function migrateSaveState(rawState: GameState): GameState {
 }
 
 export function syncAllIdCountersFromState(state: GameState): void {
-  syncFurnitureIdCounter(state.office?.furniture ?? []);
+  syncFurnitureIdCounter(state.office?.furniture ?? [], state.office?.inventory ?? []);
+  syncRoomIdCounter(state.office?.rooms ?? []);
   syncEmployeeIdCounter(state.employees ?? []);
   syncProjectIdCounter(state.projects ?? [], state.releasedGames ?? []);
   syncTransactionIdCounter(state.finance?.ledger ?? []);

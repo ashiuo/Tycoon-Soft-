@@ -6,9 +6,21 @@ import {
   canPlaceStructure,
   getCatalogItem,
   getFurnitureFootprint,
+  normalizeRect,
+  previewRoomZone,
+  previewWalledRoom,
 } from '../simulation/office/gridSystem';
 import { getEraDeviceVisualTier } from '../simulation/history/eraSystem';
-import { Direction, Employee, FloorType, FurnitureType, GameState, RoomType, TileStructure } from '../types';
+import {
+  Direction,
+  Employee,
+  FloorType,
+  FurnitureType,
+  GameState,
+  RoomType,
+  TileStructure,
+  WallMaterialType,
+} from '../types';
 import {
   centerCameraPan,
   clampCameraPan,
@@ -27,11 +39,24 @@ export type BuildToolMode =
   | { kind: 'select' }
   | { kind: 'floor'; floor: FloorType }
   | { kind: 'structure'; structure: TileStructure }
+  | { kind: 'wall_material'; wallMaterial: WallMaterialType }
   | { kind: 'room'; roomType: RoomType }
+  | { kind: 'draw_room'; roomType: RoomType }
+  | { kind: 'build_walled_room'; roomType: RoomType; wallMaterial: WallMaterialType }
+  | { kind: 'resize_room'; roomId: string }
   | { kind: 'furniture'; furnitureType: FurnitureType }
+  | { kind: 'retrieve_furniture'; inventoryItemId: string; furnitureType: FurnitureType }
   | { kind: 'expand' }
   | { kind: 'move_furniture'; furnitureId: string }
+  | { kind: 'store_furniture' }
   | { kind: 'sell_furniture' };
+
+export interface RoomDragRect {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
 
 interface OfficeCanvasProps {
   gameState: GameState;
@@ -41,11 +66,21 @@ interface OfficeCanvasProps {
   selectedEmployeeId: string | null;
   selectedFurnitureId: string | null;
   onTileAction: (x: number, y: number) => void;
+  onRoomDragComplete?: (rect: RoomDragRect) => void;
+  onCancelOperation?: () => void;
   onSelectEmployee: (employeeId: string | null) => void;
   onSelectFurniture: (furnitureId: string | null) => void;
   zoom: number;
   onZoomChange: (nextZoom: number) => void;
   resetTrigger?: number;
+}
+
+function isRectDragTool(tool: BuildToolMode): boolean {
+  return (
+    tool.kind === 'draw_room' ||
+    tool.kind === 'build_walled_room' ||
+    tool.kind === 'resize_room'
+  );
 }
 
 export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
@@ -56,6 +91,8 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
   selectedEmployeeId,
   selectedFurnitureId,
   onTileAction,
+  onRoomDragComplete,
+  onCancelOperation,
   onSelectEmployee,
   onSelectFurniture,
   zoom,
@@ -66,10 +103,12 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [hoverTile, setHoverTile] = useState<{ x: number; y: number } | null>(null);
+  const [roomDrag, setRoomDrag] = useState<RoomDragRect | null>(null);
 
   const prevZoomRef = useRef(zoom);
   const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
   const pinchStartRef = useRef<{ dist: number; zoom: number } | null>(null);
+  const roomDragActiveRef = useRef<RoomDragRect | null>(null);
   const dragRef = useRef<{
     active: boolean;
     moved: boolean;
@@ -89,6 +128,24 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
   const stateRef = useRef(gameState);
   stateRef.current = gameState;
 
+  // Clear unfinished room drag if tool changes or Escape is pressed
+  useEffect(() => {
+    roomDragActiveRef.current = null;
+    setRoomDrag(null);
+  }, [tool]);
+
+  useEffect(() => {
+    const onKeyDownCancel = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && roomDragActiveRef.current) {
+        roomDragActiveRef.current = null;
+        setRoomDrag(null);
+        onCancelOperation?.();
+      }
+    };
+    window.addEventListener('keydown', onKeyDownCancel);
+    return () => window.removeEventListener('keydown', onKeyDownCancel);
+  }, [onCancelOperation]);
+
   const clampPan = useCallback(
     (nextX: number, nextY: number, z: number): { x: number; y: number } => {
       const el = containerRef.current;
@@ -106,27 +163,23 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
     []
   );
 
-  const centerCamera = useCallback(
-    (targetZoom?: number) => {
-      const el = containerRef.current;
-      if (!el) return;
-      const rect = el.getBoundingClientRect();
-      if (rect.width === 0 || rect.height === 0) return;
+  const centerCamera = useCallback((targetZoom?: number) => {
+    const el = containerRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
 
-      const z = targetZoom ?? prevZoomRef.current;
-      setPan(
-        centerCameraPan(
-          z,
-          stateRef.current.office.width * TILE_PX,
-          stateRef.current.office.height * TILE_PX,
-          { width: rect.width, height: rect.height }
-        )
-      );
-    },
-    []
-  );
+    const z = targetZoom ?? prevZoomRef.current;
+    setPan(
+      centerCameraPan(
+        z,
+        stateRef.current.office.width * TILE_PX,
+        stateRef.current.office.height * TILE_PX,
+        { width: rect.width, height: rect.height }
+      )
+    );
+  }, []);
 
-  // Initial mount centering & responsive auto-zoom on narrow screens
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -139,11 +192,9 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
     } else {
       centerCamera(zoom);
     }
-    // Only on initial mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Re-center on explicit resetTrigger
   useEffect(() => {
     if (resetTrigger > 0) {
       const el = containerRef.current;
@@ -155,7 +206,6 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
     }
   }, [resetTrigger, centerCamera, onZoomChange]);
 
-  // Keep zoom centered around viewport midpoint whenever zoom prop changes
   useEffect(() => {
     const oldZoom = prevZoomRef.current;
     if (oldZoom === zoom) return;
@@ -177,7 +227,6 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
     );
   }, [zoom]);
 
-  // Clamp pan on container resize (orientation change, mobile keyboard, drawer toggle)
   useEffect(() => {
     const el = containerRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
@@ -188,7 +237,6 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
     return () => observer.disconnect();
   }, [clampPan]);
 
-  // Keyboard panning (Arrow keys / WASD) for desktop accessibility
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (
@@ -220,6 +268,7 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
     selectedEmployeeId,
     selectedFurnitureId,
     hoverTile,
+    roomDrag,
     zoom,
     pan,
   });
@@ -230,11 +279,11 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
     selectedEmployeeId,
     selectedFurnitureId,
     hoverTile,
+    roomDrag,
     zoom,
     pan,
   };
 
-  // Main Canvas 2D render loop
   useEffect(() => {
     let rafId = 0;
 
@@ -260,6 +309,12 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
           const p = propsRef.current;
           const eraTier = getEraDeviceVisualTier(gs.date.year);
           const roomColorMap = new Map(ROOM_TYPES_CLEAN.map((r) => [r.type, r.accentColor]));
+          const showZones =
+            p.showRoomOverlay ||
+            p.tool.kind === 'room' ||
+            p.tool.kind === 'draw_room' ||
+            p.tool.kind === 'build_walled_room' ||
+            p.tool.kind === 'resize_room';
 
           ctx.save();
           ctx.translate(Math.round(p.pan.x), Math.round(p.pan.y));
@@ -279,7 +334,7 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
               }
 
               if (
-                (p.showRoomOverlay || p.tool.kind === 'room') &&
+                showZones &&
                 tile.isOwned &&
                 tile.structure !== 'wall' &&
                 tile.roomType !== 'unassigned'
@@ -287,6 +342,11 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
                 const accent = roomColorMap.get(tile.roomType) ?? '#64748b';
                 ctx.fillStyle = `${accent}38`;
                 ctx.fillRect(x * TILE_PX, y * TILE_PX, TILE_PX, TILE_PX);
+                if (p.tool.kind === 'resize_room' && tile.roomId === p.tool.roomId) {
+                  ctx.strokeStyle = '#fbbf24';
+                  ctx.lineWidth = 1;
+                  ctx.strokeRect(x * TILE_PX + 1, y * TILE_PX + 1, TILE_PX - 2, TILE_PX - 2);
+                }
               }
 
               if (p.tool.kind === 'expand' && canExpandTile(gs.office, x, y)) {
@@ -297,11 +357,17 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
             }
           }
 
-          // 2. Depth-sorted pass: walls/structures, furniture, and employees by Y
+          // 2. Depth-sorted pass: walls/structures, furniture, employees
           for (let y = 0; y < gs.office.height; y += 1) {
             for (let x = 0; x < gs.office.width; x += 1) {
               const tile = gs.office.tiles[y][x];
-              drawStructureTile(ctx, x * TILE_PX, y * TILE_PX, tile.structure);
+              drawStructureTile(
+                ctx,
+                x * TILE_PX,
+                y * TILE_PX,
+                tile.structure,
+                tile.wallMaterial ?? 'drywall'
+              );
             }
 
             for (const furn of gs.office.furniture) {
@@ -342,16 +408,84 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
             }
           }
 
-          // 3. Hover & Placement Ghost Preview
-          if (p.hoverTile) {
+          // 3. Active Room Drag Preview
+          if (p.roomDrag && isRectDragTool(p.tool)) {
+            const { x1, y1, x2, y2 } = p.roomDrag;
+            if (p.tool.kind === 'build_walled_room') {
+              const prev = previewWalledRoom(gs.office, x1, y1, x2, y2);
+              const b = prev.bounds;
+              ctx.fillStyle = prev.valid
+                ? 'rgba(16, 185, 129, 0.22)'
+                : 'rgba(220, 38, 38, 0.25)';
+              ctx.fillRect(
+                b.minX * TILE_PX,
+                b.minY * TILE_PX,
+                b.width * TILE_PX,
+                b.height * TILE_PX
+              );
+              if (prev.valid) {
+                for (const wt of prev.wallTiles) {
+                  ctx.fillStyle = 'rgba(245, 158, 11, 0.45)';
+                  ctx.fillRect(wt.x * TILE_PX + 2, wt.y * TILE_PX + 2, TILE_PX - 4, TILE_PX - 4);
+                }
+                if (prev.doorTile) {
+                  ctx.fillStyle = 'rgba(56, 189, 248, 0.65)';
+                  ctx.fillRect(
+                    prev.doorTile.x * TILE_PX + 3,
+                    prev.doorTile.y * TILE_PX + 3,
+                    TILE_PX - 6,
+                    TILE_PX - 6
+                  );
+                }
+              }
+              ctx.strokeStyle = prev.valid ? '#10b981' : '#ef4444';
+              ctx.lineWidth = 1.5;
+              ctx.strokeRect(
+                b.minX * TILE_PX + 0.5,
+                b.minY * TILE_PX + 0.5,
+                b.width * TILE_PX - 1,
+                b.height * TILE_PX - 1
+              );
+            } else {
+              const excludeId = p.tool.kind === 'resize_room' ? p.tool.roomId : undefined;
+              const prev = previewRoomZone(gs.office, x1, y1, x2, y2, excludeId);
+              const b = prev.bounds;
+              ctx.fillStyle = prev.valid
+                ? 'rgba(16, 185, 129, 0.28)'
+                : 'rgba(220, 38, 38, 0.30)';
+              ctx.fillRect(
+                b.minX * TILE_PX,
+                b.minY * TILE_PX,
+                b.width * TILE_PX,
+                b.height * TILE_PX
+              );
+              ctx.strokeStyle = prev.valid ? '#10b981' : '#ef4444';
+              ctx.lineWidth = 1.5;
+              ctx.strokeRect(
+                b.minX * TILE_PX + 0.5,
+                b.minY * TILE_PX + 0.5,
+                b.width * TILE_PX - 1,
+                b.height * TILE_PX - 1
+              );
+            }
+          }
+
+          // 4. Hover & Furniture/Structure Ghost Preview
+          if (p.hoverTile && !p.roomDrag) {
             const hx = p.hoverTile.x;
             const hy = p.hoverTile.y;
 
-            if (p.tool.kind === 'furniture' || p.tool.kind === 'move_furniture') {
+            if (
+              p.tool.kind === 'furniture' ||
+              p.tool.kind === 'move_furniture' ||
+              p.tool.kind === 'retrieve_furniture'
+            ) {
               const fType =
-                p.tool.kind === 'furniture'
+                p.tool.kind === 'furniture' || p.tool.kind === 'retrieve_furniture'
                   ? p.tool.furnitureType
-                  : gs.office.furniture.find((f) => f.id === (p.tool as { furnitureId: string }).furnitureId)?.type;
+                  : gs.office.furniture.find(
+                      (f) => f.id === (p.tool as { furnitureId: string }).furnitureId
+                    )?.type;
 
               if (fType) {
                 const def = getCatalogItem(fType);
@@ -373,6 +507,11 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
             } else if (p.tool.kind === 'structure') {
               const check = canPlaceStructure(gs.office, hx, hy, p.tool.structure);
               ctx.fillStyle = check.valid ? 'rgba(16, 185, 129, 0.35)' : 'rgba(220, 38, 38, 0.35)';
+              ctx.fillRect(hx * TILE_PX, hy * TILE_PX, TILE_PX, TILE_PX);
+            } else if (p.tool.kind === 'wall_material') {
+              const tile = gs.office.tiles[hy]?.[hx];
+              const valid = Boolean(tile?.isOwned && (tile.structure === 'wall' || tile.structure === 'window'));
+              ctx.fillStyle = valid ? 'rgba(16, 185, 129, 0.35)' : 'rgba(220, 38, 38, 0.28)';
               ctx.fillRect(hx * TILE_PX, hy * TILE_PX, TILE_PX, TILE_PX);
             } else if (p.tool.kind === 'expand') {
               const valid = canExpandTile(gs.office, hx, hy);
@@ -411,16 +550,37 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    // Right-click cancels unfinished drag or active non-select tool
+    if (e.button === 2) {
+      e.preventDefault();
+      roomDragActiveRef.current = null;
+      setRoomDrag(null);
+      onCancelOperation?.();
+      return;
+    }
+
     e.currentTarget.setPointerCapture(e.pointerId);
     pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
     if (pointersRef.current.size === 2) {
+      roomDragActiveRef.current = null;
+      setRoomDrag(null);
       const pts = Array.from(pointersRef.current.values());
       const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
       pinchStartRef.current = { dist, zoom };
       dragRef.current.active = false;
       dragRef.current.moved = true;
       return;
+    }
+
+    if (isRectDragTool(tool)) {
+      const tile = screenToTile(e.clientX, e.clientY);
+      if (tile) {
+        const nextDrag = { x1: tile.x, y1: tile.y, x2: tile.x, y2: tile.y };
+        roomDragActiveRef.current = nextDrag;
+        setRoomDrag(nextDrag);
+        return;
+      }
     }
 
     dragRef.current = {
@@ -438,7 +598,6 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
       pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     }
 
-    // Pinch-to-zoom for 2 touch pointers
     if (pointersRef.current.size === 2 && pinchStartRef.current) {
       const pts = Array.from(pointersRef.current.values());
       const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
@@ -455,6 +614,13 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
     const tile = screenToTile(e.clientX, e.clientY);
     setHoverTile(tile);
 
+    if (roomDragActiveRef.current && tile && isRectDragTool(tool)) {
+      const next = { ...roomDragActiveRef.current, x2: tile.x, y2: tile.y };
+      roomDragActiveRef.current = next;
+      setRoomDrag(next);
+      return;
+    }
+
     if (dragRef.current.active) {
       const dx = e.clientX - dragRef.current.startX;
       const dy = e.clientY - dragRef.current.startY;
@@ -469,6 +635,14 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
     pointersRef.current.delete(e.pointerId);
     if (pointersRef.current.size < 2) {
       pinchStartRef.current = null;
+    }
+
+    if (roomDragActiveRef.current && isRectDragTool(tool)) {
+      const finalized = roomDragActiveRef.current;
+      roomDragActiveRef.current = null;
+      setRoomDrag(null);
+      onRoomDragComplete?.(finalized);
+      return;
     }
 
     const wasMoved = dragRef.current.moved;
@@ -525,8 +699,46 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
     );
     const t = gameState.office.tiles[hoverTile.y]?.[hoverTile.x];
     if (t?.isOwned) {
+      const roomObj = t.roomId
+        ? (gameState.office.rooms ?? []).find((r) => r.id === t.roomId)
+        : null;
       hoveredRoomLabel =
-        ROOM_TYPES_CLEAN.find((r) => r.type === t.roomType)?.name ?? 'Studio Floor';
+        roomObj?.name ??
+        ROOM_TYPES_CLEAN.find((r) => r.type === t.roomType)?.name ??
+        'Studio Floor';
+    }
+  }
+
+  let dragBadgeText: string | null = null;
+  let dragBadgeValid = true;
+  if (roomDrag && isRectDragTool(tool)) {
+    if (tool.kind === 'build_walled_room') {
+      const prev = previewWalledRoom(
+        gameState.office,
+        roomDrag.x1,
+        roomDrag.y1,
+        roomDrag.x2,
+        roomDrag.y2
+      );
+      dragBadgeValid = prev.valid;
+      dragBadgeText = prev.valid
+        ? `${prev.bounds.width}×${prev.bounds.height} room (${prev.interiorTiles.length} interior tiles) · $${prev.totalCost.toLocaleString()}`
+        : `${prev.bounds.width}×${prev.bounds.height} · ${prev.reason}`;
+    } else {
+      const excludeId = tool.kind === 'resize_room' ? tool.roomId : undefined;
+      const prev = previewRoomZone(
+        gameState.office,
+        roomDrag.x1,
+        roomDrag.y1,
+        roomDrag.x2,
+        roomDrag.y2,
+        excludeId
+      );
+      const b = normalizeRect(roomDrag.x1, roomDrag.y1, roomDrag.x2, roomDrag.y2);
+      dragBadgeValid = prev.valid;
+      dragBadgeText = prev.valid
+        ? `${b.width}×${b.height} (${prev.tiles.length} tiles)`
+        : `${b.width}×${b.height} · ${prev.reason}`;
     }
   }
 
@@ -534,12 +746,20 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
     <div ref={containerRef} className="relative w-full h-full select-none overflow-hidden bg-[#0f141c] touch-none">
       <canvas
         ref={canvasRef}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          roomDragActiveRef.current = null;
+          setRoomDrag(null);
+          onCancelOperation?.();
+        }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={(e) => {
           pointersRef.current.delete(e.pointerId);
           dragRef.current.active = false;
+          roomDragActiveRef.current = null;
+          setRoomDrag(null);
         }}
         onPointerLeave={() => {
           setHoverTile(null);
@@ -548,7 +768,19 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
         className="w-full h-full block pixel-canvas cursor-crosshair touch-none"
       />
 
-      {hoverTile && (
+      {dragBadgeText && (
+        <div
+          className={`pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-14 sm:bottom-12 px-3 py-1.5 rounded border text-xs font-mono-tabular shadow-lg ${
+            dragBadgeValid
+              ? 'bg-[#0f1c18]/95 border-emerald-500 text-emerald-200'
+              : 'bg-[#1f1215]/95 border-red-500 text-red-200'
+          }`}
+        >
+          {dragBadgeText}
+        </div>
+      )}
+
+      {hoverTile && !dragBadgeText && (
         <div className="pointer-events-none hidden sm:flex absolute left-3 bottom-3 px-2.5 py-1 rounded bg-[#141a24]/90 border border-[#2a3447] text-xs text-slate-300 items-center gap-2">
           <span className="font-mono-tabular text-slate-400">
             {hoverTile.x},{hoverTile.y}

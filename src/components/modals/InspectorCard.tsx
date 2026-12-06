@@ -1,5 +1,5 @@
 import React from 'react';
-import { Move, RotateCw, Trash2, X } from 'lucide-react';
+import { Archive, Move, RotateCw, Trash2, X } from 'lucide-react';
 import { PROFESSION_META, SPECIALIZATION_META } from '../../data/names';
 import { getCatalogItem } from '../../simulation/office/gridSystem';
 import { Employee, EmployeeSkills, GameState } from '../../types';
@@ -12,6 +12,7 @@ interface InspectorCardProps {
   onTrainEmployee: (empId: string, skill: keyof EmployeeSkills) => void;
   onMoveFurnitureStart: (furnId: string) => void;
   onRotateFurniture: (furnId: string) => void;
+  onStoreFurniture: (furnId: string) => void;
   onSellFurniture: (furnId: string) => void;
 }
 
@@ -23,6 +24,7 @@ export const InspectorCard: React.FC<InspectorCardProps> = ({
   onTrainEmployee,
   onMoveFurnitureStart,
   onRotateFurniture,
+  onStoreFurniture,
   onSellFurniture,
 }) => {
   const emp: Employee | undefined = selectedEmployeeId
@@ -108,6 +110,7 @@ export const InspectorCard: React.FC<InspectorCardProps> = ({
     const assigned = furn.assignedEmployeeId
       ? gameState.employees.find((e) => e.id === furn.assignedEmployeeId)
       : null;
+    const resale = Math.round(def.cost * 0.6);
 
     return (
       <div className={positionClass}>
@@ -126,19 +129,23 @@ export const InspectorCard: React.FC<InspectorCardProps> = ({
           </button>
         </div>
 
+        <div className="text-[11px] text-slate-400 font-mono-tabular">
+          {def.width}x{def.height} · ${def.monthlyUpkeep}/mo upkeep · Sell +${resale.toLocaleString()}
+        </div>
+
         {def.isWorkstation && (
           <div className="text-xs text-slate-300">
             Assigned: <span className="text-white font-medium">{assigned ? assigned.name : 'Open Desk'}</span>
           </div>
         )}
 
-        <div className="flex items-center gap-1.5 pt-1">
+        <div className="grid grid-cols-2 gap-1.5 pt-1">
           <button
             type="button"
             onClick={() => onMoveFurnitureStart(furn.id)}
-            className="flex-1 min-h-[38px] py-1.5 px-2 bg-[#232f42] hover:bg-[#2d3d56] text-xs text-white rounded flex items-center justify-center gap-1 cursor-pointer"
+            className="min-h-[38px] py-1.5 px-2.5 bg-[#232f42] hover:bg-[#2d3d56] text-xs text-white rounded flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
           >
-            <Move className="w-3.5 h-3.5" />
+            <Move className="w-3.5 h-3.5 shrink-0" />
             <span>Move</span>
           </button>
           {def.rotatable && (
@@ -146,11 +153,24 @@ export const InspectorCard: React.FC<InspectorCardProps> = ({
               type="button"
               onClick={() => onRotateFurniture(furn.id)}
               aria-label="Rotate furniture"
-              className="min-h-[38px] py-1.5 px-3 bg-[#232f42] hover:bg-[#2d3d56] text-xs text-white rounded flex items-center gap-1 cursor-pointer"
+              className="min-h-[38px] py-1.5 px-2.5 bg-[#232f42] hover:bg-[#2d3d56] text-xs text-white rounded flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
             >
-              <RotateCw className="w-3.5 h-3.5" />
+              <RotateCw className="w-3.5 h-3.5 shrink-0" />
+              <span>Rotate</span>
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => {
+              onStoreFurniture(furn.id);
+              onClose();
+            }}
+            aria-label="Store furniture in inventory"
+            className="min-h-[38px] py-1.5 px-2.5 bg-[#232f42] hover:bg-[#2d3d56] text-xs text-amber-200 rounded flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+          >
+            <Archive className="w-3.5 h-3.5 shrink-0" />
+            <span>Store</span>
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -158,9 +178,10 @@ export const InspectorCard: React.FC<InspectorCardProps> = ({
               onClose();
             }}
             aria-label="Sell furniture"
-            className="min-h-[38px] py-1.5 px-3 bg-red-900/50 hover:bg-red-800/60 text-xs text-red-200 rounded flex items-center gap-1 cursor-pointer"
+            className="min-h-[38px] py-1.5 px-2.5 bg-red-900/50 hover:bg-red-800/60 text-xs text-red-200 rounded flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
           >
-            <Trash2 className="w-3.5 h-3.5" />
+            <Trash2 className="w-3.5 h-3.5 shrink-0" />
+            <span>Sell</span>
           </button>
         </div>
       </div>

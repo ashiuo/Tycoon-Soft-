@@ -402,14 +402,24 @@ export function stepEmployeesDaily(
   teams: DevTeam[] = []
 ): { employees: Employee[]; researchPointsEarned: number } {
   const restSpots = office.furniture.filter(
-    (f) => f.type === 'coffee_machine' || f.type === 'lounge_sofa'
+    (f) =>
+      f.type === 'coffee_machine' ||
+      f.type === 'lounge_sofa' ||
+      f.type === 'snack_vending' ||
+      f.type === 'arcade_cabinet'
   );
   const meetingTables = office.furniture.filter((f) => f.type === 'meeting_table');
   const restRoomQuality = computeRoomQuality(office, 'rest', employees);
   const researchRoomQuality = computeRoomQuality(office, 'research', employees);
   const managementRoomQuality = computeRoomQuality(office, 'management', employees);
   const hasRestRoom = restRoomQuality.tileCount > 0;
-  const plantCount = office.furniture.filter((f) => f.type === 'potted_plant').length;
+  const plantCount = office.furniture.filter(
+    (f) =>
+      f.type === 'potted_plant' ||
+      f.type === 'floor_lamp' ||
+      f.type === 'game_poster' ||
+      f.type === 'ergo_chair'
+  ).length;
 
   const activeProjectIds = new Set(
     projects.filter((p) => p.status === 'in_development').map((p) => p.id)

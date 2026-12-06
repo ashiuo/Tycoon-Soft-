@@ -6,7 +6,7 @@ import { OfficeGrid } from './office';
 import { GameProject, ReleasedGame } from './project';
 import { SimDate } from './time';
 
-export const SAVE_SCHEMA_VERSION = 2;
+export const SAVE_SCHEMA_VERSION = 3;
 
 export interface ActiveResearch {
   techId: string;

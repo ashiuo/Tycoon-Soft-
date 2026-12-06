@@ -7,17 +7,19 @@ import {
   PUBLISHER_OFFERS,
   PublisherOfferDef,
 } from '../../data/eras';
-import { FURNITURE_CATALOG } from '../../data/furniture';
+import { FLOOR_CATALOG, FURNITURE_CATALOG, WALL_CATALOG } from '../../data/furniture';
 import { GAME_FEATURES, LICENSED_ENGINES } from '../../data/genres';
 import { PLATFORMS } from '../../data/platforms';
 import { TECHNOLOGIES } from '../../data/technologies';
 import {
+  FloorCatalogItem,
   FurnitureCatalogItem,
   GameEngineDef,
   GameFeatureDef,
   HistoricalEra,
   PlatformDef,
   TechnologyDef,
+  WallMaterialCatalogItem,
 } from '../../types';
 
 export function getEraForYear(year: number): HistoricalEra {
@@ -78,6 +80,14 @@ export function getAvailablePublisherOffers(year: number, reputation: number): P
 
 export function getAvailableFurniture(year: number): FurnitureCatalogItem[] {
   return FURNITURE_CATALOG.filter((f) => f.availableYear <= year);
+}
+
+export function getAvailableFloors(year: number): FloorCatalogItem[] {
+  return FLOOR_CATALOG.filter((f) => f.availableYear <= year);
+}
+
+export function getAvailableWallMaterials(year: number): WallMaterialCatalogItem[] {
+  return WALL_CATALOG.filter((w) => w.availableYear <= year);
 }
 
 export function getAvailableEngines(year: number, studioEngines: GameEngineDef[]): GameEngineDef[] {

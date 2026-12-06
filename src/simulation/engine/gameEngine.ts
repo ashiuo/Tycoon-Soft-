@@ -4,6 +4,7 @@ import {
   EXPANSION_TILE_COST,
   FLOOR_CATALOG,
   WALL_BUILD_COST,
+  WALL_CATALOG,
   WINDOW_BUILD_COST,
 } from '../../data/furniture';
 import { GAME_FEATURES, LICENSED_ENGINES } from '../../data/genres';
@@ -25,6 +26,7 @@ import {
   TeamTaskKind,
   TeamWorkloadMode,
   TileStructure,
+  WallMaterialType,
 } from '../../types';
 import {
   canAfford,
@@ -49,16 +51,28 @@ import {
   stepMarketWeekly,
 } from '../market/marketSystem';
 import {
+  applyFloorToRoomOnGrid,
+  applyWallMaterialToRoomOnGrid,
+  buildWalledRoomFromRect,
   computeRoomQuality,
+  createRoomZoneFromRect,
   createStarterOffice,
+  deleteRoomOnGrid,
   expandTileOnGrid,
   getCatalogItem,
   moveFurnitureOnGrid,
+  normalizeRect,
   placeFurnitureOnGrid,
   removeFurnitureFromGrid,
+  resizeRoomOnGrid,
+  retrieveFurnitureFromInventory,
+  sellInventoryFurnitureFromGrid,
   setFloorOnGrid,
   setRoomTypeOnGrid,
   setStructureOnGrid,
+  setWallMaterialOnGrid,
+  storeFurnitureOnGrid,
+  updateRoomPropertiesOnGrid,
 } from '../office/gridSystem';
 import {
   CreateProjectInput,
@@ -463,6 +477,310 @@ export function actionSellFurniture(state: GameState, furnitureId: string): Game
     office: synced.office,
     employees: synced.employees,
     finance,
+  };
+}
+
+export function actionStoreFurniture(
+  state: GameState,
+  furnitureId: string
+): { state: GameState; error?: string } {
+  const stored = storeFurnitureOnGrid(state.office, furnitureId, state.date.totalDays);
+  if (!stored) {
+    return { state, error: 'Could not store furniture item' };
+  }
+  const synced = syncEmployeeDeskAssignments(state.employees, stored.grid);
+  return {
+    state: {
+      ...state,
+      office: synced.office,
+      employees: synced.employees,
+    },
+  };
+}
+
+export function actionRetrieveFurniture(
+  state: GameState,
+  inventoryItemId: string,
+  x: number,
+  y: number,
+  direction?: Direction
+): { state: GameState; error?: string } {
+  const retrieved = retrieveFurnitureFromInventory(
+    state.office,
+    inventoryItemId,
+    x,
+    y,
+    direction
+  );
+  if (!retrieved.valid) {
+    return { state, error: retrieved.reason };
+  }
+  const synced = syncEmployeeDeskAssignments(state.employees, retrieved.grid);
+  return {
+    state: {
+      ...state,
+      office: synced.office,
+      employees: synced.employees,
+    },
+  };
+}
+
+export function actionSellInventoryFurniture(
+  state: GameState,
+  inventoryItemId: string
+): { state: GameState; error?: string } {
+  const removed = sellInventoryFurnitureFromGrid(state.office, inventoryItemId);
+  if (!removed) {
+    return { state, error: 'Inventory item not found' };
+  }
+  const item = getCatalogItem(removed.removed.type);
+  const refund = Math.round(item.cost * 0.6);
+  const finance = recordTransaction(
+    state.finance,
+    state.date,
+    'furniture',
+    `Sold stored ${item.name}`,
+    refund
+  );
+  return {
+    state: {
+      ...state,
+      office: removed.grid,
+      finance,
+    },
+  };
+}
+
+export function actionSetWallMaterial(
+  state: GameState,
+  x: number,
+  y: number,
+  wallMaterial: WallMaterialType
+): { state: GameState; error?: string } {
+  const def = WALL_CATALOG.find((w) => w.type === wallMaterial);
+  const cost = def?.cost ?? 20;
+  if (!canAfford(state.finance, cost)) {
+    return { state, error: `Insufficient funds ($${cost} required)` };
+  }
+  const nextOffice = setWallMaterialOnGrid(state.office, x, y, wallMaterial);
+  if (!nextOffice) {
+    return { state, error: 'Click a wall or window tile to change its finish' };
+  }
+  const finance = recordTransaction(
+    state.finance,
+    state.date,
+    'construction',
+    `Wall finish: ${def?.name ?? wallMaterial}`,
+    -cost
+  );
+  return { state: { ...state, office: nextOffice, finance } };
+}
+
+export function actionCreateRoomZone(
+  state: GameState,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  roomType: RoomType,
+  customName?: string
+): { state: GameState; roomId?: string; error?: string } {
+  const res = createRoomZoneFromRect(state.office, x1, y1, x2, y2, roomType, customName);
+  if ('error' in res) {
+    return { state, error: res.error };
+  }
+  const synced = syncEmployeeDeskAssignments(state.employees, res.grid);
+  return {
+    state: {
+      ...state,
+      office: synced.office,
+      employees: synced.employees,
+    },
+    roomId: res.room.id,
+  };
+}
+
+export function actionBuildWalledRoom(
+  state: GameState,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  roomType: RoomType,
+  customName?: string,
+  wallMaterial: WallMaterialType = 'drywall'
+): { state: GameState; roomId?: string; error?: string } {
+  const res = buildWalledRoomFromRect(
+    state.office,
+    x1,
+    y1,
+    x2,
+    y2,
+    roomType,
+    customName,
+    wallMaterial
+  );
+  if ('error' in res) {
+    return { state, error: res.error };
+  }
+  if (!canAfford(state.finance, res.totalCost)) {
+    return {
+      state,
+      error: `Insufficient funds ($${res.totalCost.toLocaleString()} required)`,
+    };
+  }
+  const finance =
+    res.totalCost > 0
+      ? recordTransaction(
+          state.finance,
+          state.date,
+          'construction',
+          `Constructed ${res.room.name}`,
+          -res.totalCost
+        )
+      : state.finance;
+
+  const synced = syncEmployeeDeskAssignments(state.employees, res.grid);
+  return {
+    state: {
+      ...state,
+      office: synced.office,
+      employees: synced.employees,
+      finance,
+    },
+    roomId: res.room.id,
+  };
+}
+
+export function actionResizeRoom(
+  state: GameState,
+  roomId: string,
+  newTiles: Array<{ x: number; y: number }>
+): { state: GameState; error?: string } {
+  const res = resizeRoomOnGrid(state.office, roomId, newTiles);
+  if ('error' in res) {
+    return { state, error: res.error };
+  }
+  const synced = syncEmployeeDeskAssignments(state.employees, res.grid);
+  return {
+    state: {
+      ...state,
+      office: synced.office,
+      employees: synced.employees,
+    },
+  };
+}
+
+export function actionResizeRoomFromRect(
+  state: GameState,
+  roomId: string,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number
+): { state: GameState; error?: string } {
+  const bounds = normalizeRect(x1, y1, x2, y2);
+  const tiles: Array<{ x: number; y: number }> = [];
+  for (let y = bounds.minY; y <= bounds.maxY; y += 1) {
+    for (let x = bounds.minX; x <= bounds.maxX; x += 1) {
+      tiles.push({ x, y });
+    }
+  }
+  return actionResizeRoom(state, roomId, tiles);
+}
+
+export function actionUpdateRoom(
+  state: GameState,
+  roomId: string,
+  updates: { name?: string; roomType?: RoomType }
+): { state: GameState; error?: string } {
+  const res = updateRoomPropertiesOnGrid(state.office, roomId, updates);
+  if ('error' in res) {
+    return { state, error: res.error };
+  }
+  const synced = syncEmployeeDeskAssignments(state.employees, res.grid);
+  return {
+    state: {
+      ...state,
+      office: synced.office,
+      employees: synced.employees,
+    },
+  };
+}
+
+export function actionDeleteRoom(state: GameState, roomId: string): GameState {
+  const nextOffice = deleteRoomOnGrid(state.office, roomId);
+  if (!nextOffice) return state;
+  const synced = syncEmployeeDeskAssignments(state.employees, nextOffice);
+  return {
+    ...state,
+    office: synced.office,
+    employees: synced.employees,
+  };
+}
+
+export function actionApplyFloorToRoom(
+  state: GameState,
+  roomId: string,
+  floor: FloorType
+): { state: GameState; error?: string } {
+  const def = FLOOR_CATALOG.find((f) => f.type === floor);
+  const tileCost = def?.cost ?? 40;
+  const preview = applyFloorToRoomOnGrid(state.office, roomId, floor);
+  if (!preview) {
+    return { state, error: 'Room already uses this floor material' };
+  }
+  const totalCost = preview.changedCount * tileCost;
+  if (!canAfford(state.finance, totalCost)) {
+    return { state, error: `Insufficient funds ($${totalCost.toLocaleString()} required)` };
+  }
+  const finance = recordTransaction(
+    state.finance,
+    state.date,
+    'construction',
+    `Room flooring (${def?.name ?? floor} ×${preview.changedCount})`,
+    -totalCost
+  );
+  return {
+    state: {
+      ...state,
+      office: preview.grid,
+      finance,
+    },
+  };
+}
+
+export function actionApplyWallMaterialToRoom(
+  state: GameState,
+  roomId: string,
+  wallMaterial: WallMaterialType
+): { state: GameState; error?: string } {
+  const def = WALL_CATALOG.find((w) => w.type === wallMaterial);
+  const tileCost = def?.cost ?? 20;
+  const preview = applyWallMaterialToRoomOnGrid(state.office, roomId, wallMaterial);
+  if (!preview) {
+    return { state, error: 'Room walls already use this material' };
+  }
+  const totalCost = preview.changedCount * tileCost;
+  if (!canAfford(state.finance, totalCost)) {
+    return { state, error: `Insufficient funds ($${totalCost.toLocaleString()} required)` };
+  }
+  const finance =
+    totalCost > 0
+      ? recordTransaction(
+          state.finance,
+          state.date,
+          'construction',
+          `Room walls (${def?.name ?? wallMaterial} ×${preview.changedCount})`,
+          -totalCost
+        )
+      : state.finance;
+  return {
+    state: {
+      ...state,
+      office: preview.grid,
+      finance,
+    },
   };
 }
 

@@ -10,19 +10,20 @@ This document reflects the actual implemented codebase architecture.
   - `platforms.ts`: Historical computers, consoles, handhelds, and mobile platforms (`techTier`, `releaseYear`, `retireYear`, `genreAffinities`).
   - `technologies.ts`: 28 technologies across all 9 `TechCategory` disciplines with `techTier` and prerequisites.
   - `genres.ts`: `GENRES`, `TARGET_AUDIENCES`, `GAME_FEATURES`, `LICENSED_ENGINES`.
-  - `furniture.ts`: `FURNITURE_CATALOG`, `FLOOR_CATALOG`, `ROOM_TYPES_CLEAN`, construction tile costs.
+  - `furniture.ts`: `FURNITURE_CATALOG` (23 era-gated items), `FLOOR_CATALOG` (10 interior floor finishes), `WALL_CATALOG` (5 wall finishes), `ROOM_TYPES_CLEAN`, construction tile costs.
   - `names.ts`: Procedural employee names, `PROFESSION_META`, `SPECIALIZATION_META` (17 tracks), `TRAIT_META`, `COMPETITOR_SEEDS`.
 - `src/simulation/`: Headless, deterministic simulation modules:
   - `time/clock.ts`: 30-day months, 12-month years, week/month/year boundary flags.
-  - `history/eraSystem.ts`: Year- and reputation-filtered queries for platforms, techs, features, furniture, engines, distribution channels, and publisher offers.
-  - `office/gridSystem.ts`: 22×16 `OfficeGrid`, structure/floor/room/furniture placement, BFS pathfinding (`findWalkablePath`), multi-factor `computeRoomQuality` across 10 room types, and `syncFurnitureIdCounter`.
+  - `history/eraSystem.ts`: Year- and reputation-filtered queries for platforms, techs, features, furniture, floors, wall finishes, engines, distribution channels, and publisher offers.
+  - `office/gridSystem.ts`: 22×16 `OfficeGrid`, structure/floor/wall-finish/room/furniture placement, persistent furniture `inventory` (`Store` / `Retrieve` / `Sell`), explicit `OfficeRoom` creation/validation/resizing/editing, BFS pathfinding (`findWalkablePath`), multi-factor `computeRoomQuality` across 10 room types, and `syncFurnitureIdCounter`/`syncRoomIdCounter`.
+  - `office/constructionHistory.ts`: Bounded session-only construction Undo/Redo (`MAX_CONSTRUCTION_HISTORY = 40`) reversing/reapplying layout snapshots, employee desk assignments, and exact financial `LedgerEntry` records without duplicating transactions.
   - `employees/employeeSystem.ts`: Candidate generation, hiring/desk matching, `calculateEmployeeProductivity`, daily fatigue/morale/XP/specialization stepping, meeting-table syncs, smooth animation interpolation, and `syncEmployeeIdCounter`.
   - `projects/projectSystem.ts`: 7-stage `GameProject` lifecycle, `evaluateTeamForProject`, quality/bug computation, critic reviews, and `syncProjectIdCounter`.
   - `market/marketSystem.ts`: Weekly unit sales (review curve, trend demand, price elasticity, distribution/publisher reach & cuts, `getCompetitorPressureMultiplier`), active competitor project & R&D simulation, and `syncMarketEventIdCounter`.
   - `economy/financeSystem.ts`: Immutable ledger transactions (`recordTransaction`), monthly operating cost estimates, P&L closing (`processMonthEndFinances`), studio credit line, and `syncTransactionIdCounter`.
-  - `engine/gameEngine.ts`: Top-level state factory (`createNewGameState`), daily tick orchestrator (`tickSimulationDay`), and validated player actions (construction, staff, multi-team task assignment, projects, research, engines, loans).
+  - `engine/gameEngine.ts`: Top-level state factory (`createNewGameState`), daily tick orchestrator (`tickSimulationDay`), and validated player actions (construction, inventory, room drawing/editing, staff, multi-team task assignment, projects, research, engines, loans).
 - `src/save/indexedDb.ts`: Local browser persistence using IndexedDB (`studio_tycoon_db`).
-- `src/canvas/`: Nearest-neighbor Canvas 2D sprite renderer (`sprites/pixelSprites.ts`), pure camera pan/zoom helpers (`camera.ts`), and interactive `OfficeCanvas.tsx`.
+- `src/canvas/`: Nearest-neighbor Canvas 2D sprite renderer (`sprites/pixelSprites.ts`), pure camera pan/zoom helpers (`camera.ts`), and interactive `OfficeCanvas.tsx` (including drag-to-draw room preview overlays).
 - `src/screens/` & `src/components/`: `TitleScreen.tsx`, `GameWorkspace.tsx`, management drawer panels (`BuildPanel`, `StaffPanel`, `ProjectsPanel`, `ResearchPanel`, `MarketPanel`, `FinancePanel`, `GamesCatalogPanel`), and modals (`InspectorCard`, `ReleaseModal`, `SaveLoadModal`).
 
 ## IndexedDB Persistence & Versioning (`src/save/indexedDb.ts`)
@@ -30,13 +31,14 @@ This document reflects the actual implemented codebase architecture.
 Two distinct version numbers are maintained deliberately:
 
 - **`DB_VERSION` (`1`)**: Physical IndexedDB database/object-store schema version (`studio_tycoon_db`, object store `saves` keyed by `slotId`). Changes only if IndexedDB stores or indexes change.
-- **`SAVE_SCHEMA_VERSION` (`2`)**: Application-level `GameState` payload schema version. Changes when gameplay fields are added or restructured.
+- **`SAVE_SCHEMA_VERSION` (`3`)**: Application-level `GameState` payload schema version. Changes when gameplay fields are added or restructured (`v3` adds `office.inventory`, explicit `office.rooms`, and per-tile `wallMaterial`/`roomId`). Note: construction Undo/Redo history is intentionally session-only and not persisted across page reloads.
 
-`loadGameFromSlot` validates saved records (`version >= 1 && version <= SAVE_SCHEMA_VERSION`), upgrades older records non-destructively via `migrateSaveState`, and calls `syncAllIdCountersFromState` so entity IDs generated after reloading from disk never collide with existing IDs.
+`loadGameFromSlot` validates saved records (`version >= 1 && version <= SAVE_SCHEMA_VERSION`), upgrades older records non-destructively via `migrateSaveState`, and calls `syncAllIdCountersFromState` so entity IDs generated after reloading from disk never collide with existing placed, stored, or active records.
 
 ## Testing & Quality Gates
 
 - `src/simulation/__tests__/simulation.test.ts`: Core historical rules, financial ledger/P&L, employee productivity & breaks, pathfinding, project scoring/sales, and full loop save/load roundtrip.
-- `src/simulation/__tests__/milestone2.test.ts`: `v1 -> v2` save migration, concurrent multi-team production & incompatible task guards, specializations/crunch, room synergies & penalties, competitor AI rivalry, 9-category research/engine upgrades, and publishing models.
+- `src/simulation/__tests__/milestone2.test.ts`: `v1 -> v3` save migration, concurrent multi-team production & incompatible task guards, specializations/crunch, room synergies & penalties, competitor AI rivalry, 9-category research/engine upgrades, and publishing models.
 - `src/canvas/__tests__/cameraAndResponsive.test.ts`: Camera centering/clamping across 5 target viewports and responsive layout anti-regression guards.
 - `src/simulation/__tests__/phase0.test.ts`: Post-load ID collision prevention, defensive save normalization, and edge-case financial loan repayment checks.
+- `src/simulation/__tests__/phase2.test.ts`: Persistent furniture inventory (`Store` / `Retrieve` / `Sell`), room construction/validation/resizing/editing, era-gated floors & wall materials, `v2 -> v3` save migration, and bounded construction Undo/Redo without ledger duplication.

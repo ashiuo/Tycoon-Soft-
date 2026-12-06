@@ -1,4 +1,11 @@
-import { Direction, Employee, FloorType, FurnitureType, TileStructure } from '../../types';
+import {
+  Direction,
+  Employee,
+  FloorType,
+  FurnitureType,
+  TileStructure,
+  WallMaterialType,
+} from '../../types';
 
 export const TILE_PX = 24;
 
@@ -29,7 +36,6 @@ export function getFloorSprite(floor: FloorType, variant: number): HTMLCanvasEle
   if (floor === 'outside') {
     px(ctx, 0, 0, 24, 24, '#36593a');
     px(ctx, 0, 0, 24, 1, '#3d6341');
-    // Subtle grass pixel tufts
     if (variant % 2 === 0) {
       px(ctx, 4, 6, 1, 2, '#47734b');
       px(ctx, 6, 7, 1, 1, '#47734b');
@@ -40,12 +46,10 @@ export function getFloorSprite(floor: FloorType, variant: number): HTMLCanvasEle
     }
   } else if (floor === 'wood') {
     px(ctx, 0, 0, 24, 24, '#8d6242');
-    // Horizontal plank seams
     for (let y = 0; y < 24; y += 6) {
       px(ctx, 0, y, 24, 1, '#734e33');
       px(ctx, 0, y + 1, 24, 1, '#9d704d');
     }
-    // Staggered vertical plank joints
     px(ctx, variant % 2 === 0 ? 11 : 6, 0, 1, 6, '#734e33');
     px(ctx, variant % 2 === 0 ? 4 : 16, 6, 1, 6, '#734e33');
     px(ctx, variant % 2 === 0 ? 18 : 9, 12, 1, 6, '#734e33');
@@ -67,6 +71,59 @@ export function getFloorSprite(floor: FloorType, variant: number): HTMLCanvasEle
     px(ctx, 0, 12, 12, 12, '#b6c2d2');
     px(ctx, 0, 0, 24, 1, '#94a3b8');
     px(ctx, 0, 0, 1, 24, '#94a3b8');
+  } else if (floor === 'linoleum') {
+    px(ctx, 0, 0, 24, 24, '#b8b09c');
+    px(ctx, 0, 0, 24, 1, '#a59d89');
+    px(ctx, 0, 0, 1, 24, '#a59d89');
+    px(ctx, 5, 5, 2, 1, '#d1cab8');
+    px(ctx, 14, 10, 1, 2, '#968f7b');
+    px(ctx, 8, 18, 2, 1, '#968f7b');
+    if (variant % 2 === 1) {
+      px(ctx, 18, 6, 1, 1, '#d1cab8');
+    }
+  } else if (floor === 'brick_tile') {
+    px(ctx, 0, 0, 24, 24, '#9a4e36');
+    for (let y = 0; y < 24; y += 8) {
+      px(ctx, 0, y, 24, 1, '#753927');
+      px(ctx, 0, y + 1, 24, 1, '#ad5b41');
+    }
+    px(ctx, variant % 2 === 0 ? 11 : 5, 0, 1, 8, '#753927');
+    px(ctx, variant % 2 === 0 ? 4 : 17, 8, 1, 8, '#753927');
+    px(ctx, variant % 2 === 0 ? 15 : 10, 16, 1, 8, '#753927');
+  } else if (floor === 'terrazzo') {
+    px(ctx, 0, 0, 24, 24, '#d8d4ca');
+    px(ctx, 0, 23, 24, 1, '#bab4a6');
+    px(ctx, 23, 0, 1, 24, '#bab4a6');
+    px(ctx, 4, 5, 2, 2, '#64748b');
+    px(ctx, 14, 7, 2, 1, '#b45309');
+    px(ctx, 8, 16, 2, 2, '#475569');
+    px(ctx, 18, 18, 2, 1, '#94a3b8');
+    if (variant % 2 === 0) {
+      px(ctx, 11, 12, 1, 1, '#d97706');
+    }
+  } else if (floor === 'acoustic_panel_floor') {
+    px(ctx, 0, 0, 24, 24, '#2d3748');
+    px(ctx, 0, 0, 24, 1, '#3b485e');
+    px(ctx, 0, 23, 24, 1, '#1f2733');
+    for (let x = 2; x < 22; x += 4) {
+      px(ctx, x, 3, 2, 18, variant % 2 === 0 ? '#364256' : '#313c4f');
+    }
+  } else if (floor === 'premium_parquet') {
+    px(ctx, 0, 0, 24, 24, '#a66b38');
+    px(ctx, 0, 0, 12, 12, '#b57842');
+    px(ctx, 12, 12, 12, 12, '#b57842');
+    px(ctx, 0, 0, 24, 1, '#7a4b23');
+    px(ctx, 12, 0, 1, 24, '#7a4b23');
+    px(ctx, 0, 12, 24, 1, '#7a4b23');
+    px(ctx, 4, 4, 4, 1, '#c98b52');
+    px(ctx, 16, 16, 4, 1, '#c98b52');
+  } else if (floor === 'glass_tile') {
+    px(ctx, 0, 0, 24, 24, '#1e3a5f');
+    px(ctx, 1, 1, 22, 22, '#284b7a');
+    px(ctx, 0, 0, 24, 1, '#38bdf8');
+    px(ctx, 0, 0, 1, 24, '#38bdf8');
+    px(ctx, 4, 4, 6, 1, '#7dd3fc');
+    px(ctx, 14, 16, 5, 1, '#7dd3fc');
   } else {
     // concrete
     px(ctx, 0, 0, 24, 24, '#646d7a');
@@ -80,45 +137,110 @@ export function getFloorSprite(floor: FloorType, variant: number): HTMLCanvasEle
   return c;
 }
 
+function getWallPalette(material: WallMaterialType): {
+  cap: string;
+  capTrim: string;
+  face: string;
+  faceHighlight: string;
+  base: string;
+  brickMortar?: boolean;
+  glass?: boolean;
+} {
+  switch (material) {
+    case 'brick':
+      return {
+        cap: '#45261e',
+        capTrim: '#63372c',
+        face: '#a14635',
+        faceHighlight: '#bf5945',
+        base: '#6e2e22',
+        brickMortar: true,
+      };
+    case 'wood_panel':
+      return {
+        cap: '#3b2416',
+        capTrim: '#573621',
+        face: '#9c6644',
+        faceHighlight: '#b57b55',
+        base: '#5e3b24',
+      };
+    case 'metal':
+      return {
+        cap: '#1e293b',
+        capTrim: '#475569',
+        face: '#94a3b8',
+        faceHighlight: '#cbd5e1',
+        base: '#475569',
+      };
+    case 'glass_partition':
+      return {
+        cap: '#0f172a',
+        capTrim: '#38bdf8',
+        face: '#60a5fa',
+        faceHighlight: '#bae6fd',
+        base: '#334155',
+        glass: true,
+      };
+    default:
+      return {
+        cap: '#293241',
+        capTrim: '#3d4a5d',
+        face: '#d8d2c7',
+        faceHighlight: '#ece7de',
+        base: '#b5ada0',
+      };
+  }
+}
+
 export function drawStructureTile(
   ctx: CanvasRenderingContext2D,
   xPx: number,
   yPx: number,
-  structure: TileStructure
+  structure: TileStructure,
+  wallMaterial: WallMaterialType = 'drywall'
 ) {
   if (structure === 'none') return;
+  const pal = getWallPalette(wallMaterial);
 
   if (structure === 'wall') {
-    // Subtle floor shadow below
     px(ctx, xPx, yPx + 24, 24, 3, 'rgba(0,0,0,0.22)');
-    // Top cap
-    px(ctx, xPx, yPx, 24, 14, '#293241');
-    px(ctx, xPx, yPx, 24, 2, '#3d4a5d');
-    // Wall front face
-    px(ctx, xPx, yPx + 14, 24, 10, '#d8d2c7');
-    px(ctx, xPx, yPx + 22, 24, 2, '#b5ada0');
-    px(ctx, xPx, yPx + 14, 24, 1, '#ece7de');
+    px(ctx, xPx, yPx, 24, 14, pal.cap);
+    px(ctx, xPx, yPx, 24, 2, pal.capTrim);
+    px(ctx, xPx, yPx + 14, 24, 10, pal.face);
+    px(ctx, xPx, yPx + 22, 24, 2, pal.base);
+    px(ctx, xPx, yPx + 14, 24, 1, pal.faceHighlight);
+
+    if (pal.brickMortar) {
+      px(ctx, xPx, yPx + 18, 24, 1, pal.base);
+      px(ctx, xPx + 7, yPx + 15, 1, 3, pal.base);
+      px(ctx, xPx + 17, yPx + 19, 1, 3, pal.base);
+    } else if (pal.glass) {
+      px(ctx, xPx + 2, yPx + 4, 20, 17, '#7dd3fc');
+      px(ctx, xPx + 4, yPx + 6, 5, 12, '#e0f2fe');
+      px(ctx, xPx + 11, yPx + 2, 2, 20, '#334155');
+    } else if (wallMaterial === 'wood_panel') {
+      for (let rx = 4; rx < 22; rx += 5) {
+        px(ctx, xPx + rx, yPx + 15, 1, 7, pal.base);
+      }
+    } else if (wallMaterial === 'metal') {
+      px(ctx, xPx + 2, yPx + 16, 20, 1, '#e2e8f0');
+      px(ctx, xPx + 11, yPx + 15, 1, 7, '#64748b');
+    }
   } else if (structure === 'window') {
     px(ctx, xPx, yPx + 24, 24, 3, 'rgba(0,0,0,0.18)');
-    px(ctx, xPx, yPx, 24, 10, '#293241');
-    px(ctx, xPx, yPx + 10, 24, 14, '#c7c1b6');
-    // Glass pane
+    px(ctx, xPx, yPx, 24, 10, pal.cap);
+    px(ctx, xPx, yPx + 10, 24, 14, pal.face);
     px(ctx, xPx + 3, yPx + 7, 18, 12, '#60a5fa');
     px(ctx, xPx + 4, yPx + 8, 16, 10, '#93c5fd');
-    // Mullion & glare
     px(ctx, xPx + 11, yPx + 7, 2, 12, '#334155');
     px(ctx, xPx + 5, yPx + 9, 4, 2, '#e0f2fe');
     px(ctx, xPx + 14, yPx + 9, 3, 2, '#e0f2fe');
-    // Sill
     px(ctx, xPx + 2, yPx + 19, 20, 2, '#94a3b8');
   } else if (structure === 'door') {
-    // Wood threshold
     px(ctx, xPx, yPx + 18, 24, 6, '#9c6b3f');
     px(ctx, xPx, yPx + 18, 24, 1, '#c48f5a');
-    // Door frame posts
     px(ctx, xPx, yPx + 2, 3, 22, '#5c3c22');
     px(ctx, xPx + 21, yPx + 2, 3, 22, '#5c3c22');
-    // Open door leaf swung inside
     px(ctx, xPx + 3, yPx + 4, 4, 16, '#7c4f2b');
     px(ctx, xPx + 4, yPx + 5, 2, 14, '#946239');
   }
@@ -132,7 +254,6 @@ function drawComputerMonitor(
   accentColor = '#38bdf8'
 ) {
   if (eraTier === 'retro_crt') {
-    // Chunky cream CRT
     px(ctx, x, y, 10, 8, '#e2dcc8');
     px(ctx, x + 1, y + 1, 8, 6, '#1e293b');
     px(ctx, x + 2, y + 2, 6, 4, '#166534');
@@ -149,7 +270,6 @@ function drawComputerMonitor(
     px(ctx, x + 2, y + 3, 5, 1, '#e0f2fe');
     px(ctx, x + 4, y + 8, 3, 1, '#475569');
   } else {
-    // Dual wide monitors
     px(ctx, x - 2, y + 1, 7, 6, '#0f172a');
     px(ctx, x - 1, y + 2, 5, 4, accentColor);
     px(ctx, x + 6, y + 1, 7, 6, '#0f172a');
@@ -176,7 +296,6 @@ export function getFurnitureSprite(
 
   const [c, ctx] = makeCanvas(wPx, hPx);
 
-  // Soft shadow base
   px(ctx, 2, hPx - 3, wPx - 4, 2, 'rgba(0,0,0,0.28)');
 
   switch (type) {
@@ -195,14 +314,11 @@ export function getFurnitureSprite(
           : '#b07b4f';
       const deskSide =
         type === 'art_station' || type === 'research_terminal' ? '#64748b' : '#7c5233';
-      // Chair behind/under desk
       px(ctx, 7, 15, 10, 6, '#334155');
       px(ctx, 8, 14, 8, 4, '#475569');
-      // Desk surface
       px(ctx, 2, 5, 20, 11, deskSide);
       px(ctx, 2, 4, 20, 9, deskTop);
       px(ctx, 3, 5, 18, 1, 'rgba(255,255,255,0.2)');
-      // Monitor & accessories
       const screenAccent =
         type === 'art_station'
           ? '#f472b6'
@@ -214,28 +330,24 @@ export function getFurnitureSprite(
           ? '#38bdf8'
           : '#60a5fa';
       drawComputerMonitor(ctx, 7, 2, eraTier, screenAccent);
-      // Keyboard
       px(ctx, 7, 11, 8, 2, '#cbd5e1');
       if (type === 'design_desk') {
-        px(ctx, 16, 8, 4, 4, '#fef3c7'); // sketchpad
+        px(ctx, 16, 8, 4, 4, '#fef3c7');
       } else if (type === 'art_station') {
-        px(ctx, 16, 8, 4, 4, '#f9a8d4'); // tablet
+        px(ctx, 16, 8, 4, 4, '#f9a8d4');
       }
       break;
     }
 
     case 'sound_console': {
-      // Wide 2x1 or 1x2 mixing studio desk
       px(ctx, 3, 14, wPx - 6, 7, '#334155');
       px(ctx, 2, 5, wPx - 4, 11, '#1e293b');
       px(ctx, 3, 4, wPx - 6, 9, '#3f3f46');
-      // Studio speaker monitors
       px(ctx, 4, 3, 6, 6, '#09090b');
       px(ctx, 5, 4, 4, 4, '#71717a');
       if (wPx > 24) {
         px(ctx, wPx - 10, 3, 6, 6, '#09090b');
         px(ctx, wPx - 9, 4, 4, 4, '#71717a');
-        // Mixing faders
         for (let fx = 12; fx < wPx - 12; fx += 3) {
           px(ctx, fx, 7, 1, 5, '#a855f7');
           px(ctx, fx, 9, 2, 1, '#f8fafc');
@@ -250,8 +362,17 @@ export function getFurnitureSprite(
       px(ctx, 2, 4, wPx - 4, 9, '#7c4327');
       px(ctx, 4, 5, wPx - 8, 1, '#9a5837');
       drawComputerMonitor(ctx, Math.floor(wPx / 2) - 5, 2, eraTier, '#fbbf24');
-      // Brass lamp
       px(ctx, 5, 6, 3, 4, '#eab308');
+      break;
+    }
+
+    case 'reception_desk': {
+      px(ctx, 2, 6, wPx - 4, hPx - 9, '#0f766e');
+      px(ctx, 2, 4, wPx - 4, Math.max(8, hPx - 13), '#14b8a6');
+      px(ctx, 4, 5, wPx - 8, 2, '#5eead4');
+      // Guest bell + monitor
+      drawComputerMonitor(ctx, Math.floor(wPx / 2) - 4, 3, eraTier, '#99f6e4');
+      px(ctx, 5, 8, 3, 2, '#fbbf24');
       break;
     }
 
@@ -260,38 +381,59 @@ export function getFurnitureSprite(
       px(ctx, 4, 5, 16, 11, '#94a3b8');
       px(ctx, 6, 3, 12, 9, '#1e293b');
       px(ctx, 8, 5, 8, 5, '#0f172a');
-      // Coffee pot + cup
       px(ctx, 10, 8, 4, 3, '#78350f');
       px(ctx, 15, 10, 3, 3, '#f8fafc');
-      px(ctx, 7, 4, 2, 1, '#ef4444'); // power LED
+      px(ctx, 7, 4, 2, 1, '#ef4444');
+      break;
+    }
+
+    case 'snack_vending': {
+      px(ctx, 4, 2, 16, 19, '#1e3a8a');
+      px(ctx, 5, 3, 14, 17, '#2563eb');
+      px(ctx, 6, 4, 9, 10, '#bfdbfe');
+      px(ctx, 7, 5, 2, 2, '#ef4444');
+      px(ctx, 10, 5, 2, 2, '#eab308');
+      px(ctx, 7, 9, 2, 2, '#22c55e');
+      px(ctx, 10, 9, 2, 2, '#f97316');
+      px(ctx, 16, 5, 2, 6, '#0f172a');
+      px(ctx, 6, 15, 9, 3, '#0f172a');
+      break;
+    }
+
+    case 'arcade_cabinet': {
+      px(ctx, 5, 2, 14, 19, '#312e81');
+      px(ctx, 6, 3, 12, 3, '#f59e0b');
+      px(ctx, 6, 6, 12, 7, '#0f172a');
+      px(ctx, 7, 7, 10, 5, '#22d3ee');
+      px(ctx, 9, 9, 2, 2, '#f43f5e');
+      px(ctx, 13, 8, 2, 2, '#a3e635');
+      // Joystick control deck
+      px(ctx, 5, 13, 14, 3, '#4338ca');
+      px(ctx, 8, 12, 1, 2, '#ef4444');
+      px(ctx, 13, 13, 1, 1, '#facc15');
       break;
     }
 
     case 'lounge_sofa': {
       px(ctx, 2, 5, wPx - 4, hPx - 8, '#9a3412');
       px(ctx, 3, 4, wPx - 6, hPx - 10, '#c2410c');
-      // Cushions
       px(ctx, 5, 8, Math.floor((wPx - 12) / 2), hPx - 15, '#ea580c');
       if (wPx > 24) {
         px(ctx, 7 + Math.floor((wPx - 12) / 2), 8, Math.floor((wPx - 12) / 2), hPx - 15, '#ea580c');
       }
-      // Armrests
       px(ctx, 2, 6, 3, hPx - 10, '#7c2d12');
       px(ctx, wPx - 5, 6, 3, hPx - 10, '#7c2d12');
       break;
     }
 
     case 'meeting_table': {
-      // Chairs around
       px(ctx, 10, 3, 8, 5, '#475569');
       px(ctx, 30, 3, 8, 5, '#475569');
       px(ctx, 10, 40, 8, 5, '#475569');
       px(ctx, 30, 40, 8, 5, '#475569');
-      // Table
       px(ctx, 5, 9, wPx - 10, hPx - 18, '#6b442a');
       px(ctx, 5, 8, wPx - 10, hPx - 20, '#9c6644');
       px(ctx, 7, 10, wPx - 14, hPx - 24, '#b07b55');
-      // Blueprint paper on table
       px(ctx, 16, 18, 14, 10, '#e2e8f0');
       px(ctx, 18, 20, 10, 6, '#3b82f6');
       break;
@@ -308,10 +450,45 @@ export function getFurnitureSprite(
       break;
     }
 
+    case 'sound_booth': {
+      px(ctx, 3, 2, 18, 19, '#312e81');
+      px(ctx, 4, 3, 16, 17, '#4c1d95');
+      // Acoustic foam ridges
+      px(ctx, 5, 4, 14, 12, '#1e1b4b');
+      px(ctx, 7, 6, 10, 7, '#38bdf8');
+      px(ctx, 11, 8, 2, 5, '#e2e8f0');
+      px(ctx, 10, 7, 4, 2, '#94a3b8');
+      break;
+    }
+
+    case 'mocap_rig': {
+      // Camera truss frame
+      px(ctx, 3, 2, wPx - 6, 2, '#64748b');
+      px(ctx, 3, 2, 2, hPx - 4, '#475569');
+      px(ctx, wPx - 5, 2, 2, hPx - 4, '#475569');
+      // Capture mat
+      px(ctx, 6, 7, wPx - 12, hPx - 10, '#1e293b');
+      px(ctx, 8, 9, wPx - 16, hPx - 14, '#0ea5e9');
+      // Optical sensor LEDs
+      px(ctx, 6, 2, 2, 2, '#ef4444');
+      px(ctx, Math.floor(wPx / 2), 2, 2, 2, '#22c55e');
+      px(ctx, wPx - 8, 2, 2, 2, '#ef4444');
+      break;
+    }
+
+    case 'filing_cabinet': {
+      px(ctx, 5, 3, 14, 18, '#475569');
+      px(ctx, 6, 4, 12, 16, '#64748b');
+      for (let dy = 5; dy <= 15; dy += 5) {
+        px(ctx, 7, dy, 10, 4, '#94a3b8');
+        px(ctx, 10, dy + 1, 4, 1, '#1e293b');
+      }
+      break;
+    }
+
     case 'bookshelf': {
       px(ctx, 3, 3, 18, 18, '#5c3a21');
       px(ctx, 4, 4, 16, 16, '#7c4f2b');
-      // Shelves with colored books
       const bookColors = ['#ef4444', '#3b82f6', '#eab308', '#10b981', '#f8fafc', '#a855f7'];
       for (let sy = 5; sy <= 14; sy += 5) {
         px(ctx, 4, sy + 3, 16, 1, '#4a2e19');
@@ -322,11 +499,48 @@ export function getFurnitureSprite(
       break;
     }
 
+    case 'floor_lamp': {
+      px(ctx, 9, 17, 6, 3, '#78350f');
+      px(ctx, 11, 8, 2, 9, '#b45309');
+      px(ctx, 7, 3, 10, 6, '#fef08a');
+      px(ctx, 8, 4, 8, 4, '#fde047');
+      px(ctx, 7, 8, 10, 1, '#eab308');
+      break;
+    }
+
+    case 'game_poster': {
+      px(ctx, 5, 3, 14, 17, '#1e293b');
+      px(ctx, 6, 4, 12, 13, '#f8fafc');
+      px(ctx, 7, 5, 10, 11, '#e11d48');
+      px(ctx, 9, 7, 6, 5, '#facc15');
+      px(ctx, 8, 13, 8, 2, '#1e293b');
+      px(ctx, 10, 20, 4, 1, '#475569');
+      break;
+    }
+
+    case 'whiteboard_wall': {
+      px(ctx, 3, 3, 18, 15, '#94a3b8');
+      px(ctx, 4, 4, 16, 12, '#f8fafc');
+      px(ctx, 6, 6, 5, 3, '#3b82f6');
+      px(ctx, 13, 6, 5, 2, '#f59e0b');
+      px(ctx, 6, 11, 10, 2, '#10b981');
+      px(ctx, 7, 18, 2, 3, '#475569');
+      px(ctx, 15, 18, 2, 3, '#475569');
+      break;
+    }
+
+    case 'ergo_chair': {
+      px(ctx, 7, 15, 10, 4, '#0f172a');
+      px(ctx, 8, 10, 8, 6, '#1e293b');
+      px(ctx, 7, 4, 10, 8, '#334155');
+      px(ctx, 9, 5, 6, 6, '#38bdf8');
+      px(ctx, 11, 18, 2, 2, '#64748b');
+      break;
+    }
+
     case 'potted_plant': {
-      // Pot
       px(ctx, 8, 14, 8, 6, '#b45309');
       px(ctx, 7, 13, 10, 2, '#d97706');
-      // Lush pixel foliage
       px(ctx, 6, 7, 12, 7, '#15803d');
       px(ctx, 8, 4, 8, 8, '#16a34a');
       px(ctx, 9, 5, 5, 4, '#22c55e');
@@ -349,56 +563,45 @@ export function drawPixelEmployee(
   const isWalking = emp.path.length > 0;
   const bob = isWalking ? Math.round(Math.sin(emp.animPhase * 2) * 1.5) : 0;
 
-  // Ground shadow
   ctx.fillStyle = 'rgba(0,0,0,0.3)';
   ctx.fillRect(cx - 5, cy + 7, 10, 3);
 
-  // Legs (animated step)
   const leftLegY = isWalking && Math.sin(emp.animPhase * 2) > 0 ? cy + 4 : cy + 5;
   const rightLegY = isWalking && Math.sin(emp.animPhase * 2) < 0 ? cy + 4 : cy + 5;
   px(ctx, cx - 3, leftLegY, 2, 3, '#1e293b');
   px(ctx, cx + 1, rightLegY, 2, 3, '#1e293b');
 
-  // Torso (profession outfit)
   const shirt = emp.profession === 'researcher' ? '#f8fafc' : emp.shirtColor;
   px(ctx, cx - 4, cy - 2 + bob, 8, 7, shirt);
   if (emp.profession === 'marketer') {
-    px(ctx, cx, cy - 1 + bob, 1, 4, '#ef4444'); // tie
+    px(ctx, cx, cy - 1 + bob, 1, 4, '#ef4444');
   } else if (emp.profession === 'manager') {
-    px(ctx, cx - 1, cy - 2 + bob, 2, 5, '#e2e8f0'); // shirt collar
+    px(ctx, cx - 1, cy - 2 + bob, 2, 5, '#e2e8f0');
   }
 
-  // Arms (typing wiggle when working)
   const armOffset = emp.activity === 'working' ? Math.round(Math.sin(emp.animPhase * 3)) : 0;
   px(ctx, cx - 5, cy - 1 + bob + armOffset, 1, 4, emp.skinTone);
   px(ctx, cx + 4, cy - 1 + bob - armOffset, 1, 4, emp.skinTone);
 
-  // Head
   px(ctx, cx - 3, cy - 8 + bob, 6, 6, emp.skinTone);
-  // Eyes
   px(ctx, cx - 2, cy - 5 + bob, 1, 1, '#0f172a');
   px(ctx, cx + 1, cy - 5 + bob, 1, 1, '#0f172a');
 
-  // Hair / Hat / Accessories
   px(ctx, cx - 3, cy - 9 + bob, 6, 2, emp.hairColor);
   px(ctx, cx - 4, cy - 8 + bob, 1, 3, emp.hairColor);
   px(ctx, cx + 3, cy - 8 + bob, 1, 3, emp.hairColor);
 
   if (emp.profession === 'programmer') {
-    // Glasses
     px(ctx, cx - 3, cy - 5 + bob, 2, 1, '#38bdf8');
     px(ctx, cx + 1, cy - 5 + bob, 2, 1, '#38bdf8');
   } else if (emp.profession === 'sound_engineer') {
-    // Headphones
     px(ctx, cx - 4, cy - 7 + bob, 1, 4, '#a855f7');
     px(ctx, cx + 3, cy - 7 + bob, 1, 4, '#a855f7');
     px(ctx, cx - 3, cy - 10 + bob, 6, 1, '#a855f7');
   } else if (emp.profession === 'designer') {
-    // Beret
     px(ctx, cx - 3, cy - 10 + bob, 7, 2, '#f59e0b');
   }
 
-  // Activity bubble above head
   if (emp.activityBubble && (emp.activity === 'working' || emp.activity === 'resting')) {
     const bx = cx - 5;
     const by = cy - 19 + bob;

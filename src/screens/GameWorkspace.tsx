@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Building2,
   Coins,
@@ -9,9 +9,11 @@ import {
   Maximize2,
   Pause,
   Play,
+  Redo2,
   Save,
   TrendingUp,
   Trophy,
+  Undo2,
   Users,
   Volume2,
   VolumeX,
@@ -20,7 +22,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { sfx } from '../audio/sfx';
-import { BuildToolMode, OfficeCanvas } from '../canvas/OfficeCanvas';
+import { BuildToolMode, OfficeCanvas, RoomDragRect } from '../canvas/OfficeCanvas';
 import { InspectorCard } from '../components/modals/InspectorCard';
 import { ReleaseModal } from '../components/modals/ReleaseModal';
 import { SaveLoadModal } from '../components/modals/SaveLoadModal';
@@ -34,12 +36,17 @@ import { StaffPanel } from '../components/panels/StaffPanel';
 import { saveGameToSlot } from '../save/indexedDb';
 import { stepEmployeesAnimation } from '../simulation/employees/employeeSystem';
 import {
+  actionApplyFloorToRoom,
+  actionApplyWallMaterialToRoom,
   actionAssignEmployeeToTeam,
   actionAssignTeamTask,
   actionBuildStructure,
+  actionBuildWalledRoom,
   actionCreateProject,
   actionCreateProprietaryEngine,
+  actionCreateRoomZone,
   actionCreateTeam,
+  actionDeleteRoom,
   actionDisbandTeam,
   actionExpandTile,
   actionFireEmployee,
@@ -50,29 +57,45 @@ import {
   actionRefreshCandidates,
   actionReleaseProject,
   actionRepayLoan,
+  actionResizeRoomFromRect,
+  actionRetrieveFurniture,
   actionRunMarketing,
   actionSellFurniture,
+  actionSellInventoryFurniture,
+  actionSetWallMaterial,
   actionStartResearch,
+  actionStoreFurniture,
   actionTakeLoan,
   actionToggleProjectEmployee,
   actionTrainEmployee,
+  actionUpdateRoom,
   actionUpdateTeamSettings,
   actionUpgradeProprietaryEngine,
   actionZoneRoom,
   tickSimulationDay,
 } from '../simulation/engine/gameEngine';
+import {
+  ConstructionHistoryState,
+  createEmptyConstructionHistory,
+  recordConstructionChange,
+  redoConstructionAction,
+  undoConstructionAction,
+} from '../simulation/office/constructionHistory';
 import { CreateProjectInput, getProjectOverallProgress } from '../simulation/projects/projectSystem';
 import { formatSimDate } from '../simulation/time/clock';
 import {
   Direction,
   EmployeeSkills,
+  FloorType,
   GameSpeed,
   GameState,
   MarketingChannelId,
   RecruitmentCandidate,
   ReleasedGame,
+  RoomType,
   TeamTaskKind,
   TeamWorkloadMode,
+  WallMaterialType,
 } from '../types';
 
 type DrawerTab = 'build' | 'staff' | 'projects' | 'research' | 'market' | 'finance' | 'games' | null;
@@ -89,6 +112,9 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
   onReturnToTitle,
 }) => {
   const [gameState, setGameState] = useState<GameState>(initialState);
+  const [constructionHistory, setConstructionHistory] = useState<ConstructionHistoryState>(() =>
+    createEmptyConstructionHistory()
+  );
   const [speed, setSpeed] = useState<GameSpeed>(1);
   const [activeDrawer, setActiveDrawer] = useState<DrawerTab>(null);
   const [tool, setTool] = useState<BuildToolMode>({ kind: 'select' });
@@ -107,11 +133,11 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
   gameStateRef.current = gameState;
 
   const toastTimerRef = useRef<number | null>(null);
-  const notify = (msg: string) => {
+  const notify = useCallback((msg: string) => {
     setToast(msg);
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     toastTimerRef.current = window.setTimeout(() => setToast(null), 3200);
-  };
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -121,6 +147,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
 
   useEffect(() => {
     setGameState(initialState);
+    setConstructionHistory(createEmptyConstructionHistory());
   }, [initialState]);
 
   useEffect(() => {
@@ -148,7 +175,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
     }, intervalMs);
 
     return () => window.clearInterval(timer);
-  }, [speed, gameState.finance.isBankrupt]);
+  }, [speed, gameState.finance.isBankrupt, notify]);
 
   useEffect(() => {
     if (speed === 0) return;
@@ -170,6 +197,41 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
     return () => window.clearInterval(auto);
   }, []);
 
+  const commitConstruction = useCallback(
+    (label: string, prevState: GameState, nextState: GameState) => {
+      if (nextState === prevState || nextState.office === prevState.office) return;
+      setGameState(nextState);
+      setConstructionHistory((h) => recordConstructionChange(h, label, prevState, nextState));
+    },
+    []
+  );
+
+  const handleUndo = useCallback(() => {
+    const res = undoConstructionAction(gameStateRef.current, constructionHistory);
+    if (res.error) {
+      sfx.error();
+      notify(res.error);
+      return;
+    }
+    sfx.click();
+    setGameState(res.state);
+    setConstructionHistory(res.history);
+    if (res.undoneLabel) notify(`Undid: ${res.undoneLabel}`);
+  }, [constructionHistory, notify]);
+
+  const handleRedo = useCallback(() => {
+    const res = redoConstructionAction(gameStateRef.current, constructionHistory);
+    if (res.error) {
+      sfx.error();
+      notify(res.error);
+      return;
+    }
+    sfx.click();
+    setGameState(res.state);
+    setConstructionHistory(res.history);
+    if (res.redoneLabel) notify(`Redid: ${res.redoneLabel}`);
+  }, [constructionHistory, notify]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (
@@ -179,7 +241,14 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
       ) {
         return;
       }
-      if (e.key === 'r' || e.key === 'R') {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        handleRedo();
+      } else if (e.key === 'r' || e.key === 'R') {
         setRotation((r) => ((r + 1) % 4) as Direction);
       } else if (e.key === 'Escape') {
         if (tool.kind !== 'select') setTool({ kind: 'select' });
@@ -191,7 +260,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [tool.kind]);
+  }, [tool.kind, handleUndo, handleRedo]);
 
   const handleTileAction = (x: number, y: number) => {
     if (tool.kind === 'structure') {
@@ -201,20 +270,32 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
         notify(res.error);
       } else {
         sfx.place();
-        setGameState(res.state);
+        commitConstruction(`Structure: ${tool.structure}`, gameState, res.state);
       }
     } else if (tool.kind === 'floor') {
       const res = actionPaintFloor(gameState, x, y, tool.floor);
       if (res.error) {
         sfx.error();
         notify(res.error);
+      } else if (res.state !== gameState) {
+        sfx.place();
+        commitConstruction(`Floor: ${tool.floor}`, gameState, res.state);
+      }
+    } else if (tool.kind === 'wall_material') {
+      const res = actionSetWallMaterial(gameState, x, y, tool.wallMaterial);
+      if (res.error) {
+        sfx.error();
+        notify(res.error);
       } else {
         sfx.place();
-        setGameState(res.state);
+        commitConstruction(`Wall finish: ${tool.wallMaterial}`, gameState, res.state);
       }
     } else if (tool.kind === 'room') {
-      sfx.click();
-      setGameState(actionZoneRoom(gameState, x, y, tool.roomType));
+      const next = actionZoneRoom(gameState, x, y, tool.roomType);
+      if (next !== gameState) {
+        sfx.click();
+        commitConstruction(`Zone tile (${tool.roomType})`, gameState, next);
+      }
     } else if (tool.kind === 'expand') {
       const res = actionExpandTile(gameState, x, y);
       if (res.error) {
@@ -222,7 +303,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
         notify(res.error);
       } else {
         sfx.place();
-        setGameState(res.state);
+        commitConstruction('Expand studio floor', gameState, res.state);
       }
     } else if (tool.kind === 'furniture') {
       const res = actionPlaceFurniture(gameState, tool.furnitureType, x, y, rotation);
@@ -231,7 +312,18 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
         notify(res.error);
       } else {
         sfx.place();
-        setGameState(res.state);
+        commitConstruction(`Place ${tool.furnitureType}`, gameState, res.state);
+      }
+    } else if (tool.kind === 'retrieve_furniture') {
+      const res = actionRetrieveFurniture(gameState, tool.inventoryItemId, x, y, rotation);
+      if (res.error) {
+        sfx.error();
+        notify(res.error);
+      } else {
+        sfx.place();
+        commitConstruction(`Retrieve ${tool.furnitureType}`, gameState, res.state);
+        setTool({ kind: 'select' });
+        notify('Placed item from inventory');
       }
     } else if (tool.kind === 'move_furniture') {
       const res = actionMoveFurniture(gameState, tool.furnitureId, x, y, rotation);
@@ -240,15 +332,154 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
         notify(res.error);
       } else {
         sfx.place();
-        setGameState(res.state);
+        commitConstruction('Move furniture', gameState, res.state);
         setTool({ kind: 'select' });
+      }
+    } else if (tool.kind === 'store_furniture') {
+      const target = gameState.office.furniture.find((f) => f.x === x && f.y === y);
+      if (target) {
+        const res = actionStoreFurniture(gameState, target.id);
+        if (res.error) {
+          sfx.error();
+          notify(res.error);
+        } else {
+          sfx.click();
+          commitConstruction('Store furniture', gameState, res.state);
+          notify('Stored furniture in inventory');
+        }
       }
     } else if (tool.kind === 'sell_furniture') {
       const target = gameState.office.furniture.find((f) => f.x === x && f.y === y);
       if (target) {
         sfx.cash();
-        setGameState(actionSellFurniture(gameState, target.id));
+        commitConstruction('Sell furniture', gameState, actionSellFurniture(gameState, target.id));
       }
+    }
+  };
+
+  const handleRoomDragComplete = (rect: RoomDragRect) => {
+    if (tool.kind === 'draw_room') {
+      const res = actionCreateRoomZone(
+        gameState,
+        rect.x1,
+        rect.y1,
+        rect.x2,
+        rect.y2,
+        tool.roomType
+      );
+      if (res.error) {
+        sfx.error();
+        notify(res.error);
+      } else {
+        sfx.place();
+        commitConstruction(`Create ${tool.roomType} room`, gameState, res.state);
+        notify('Room created');
+      }
+    } else if (tool.kind === 'build_walled_room') {
+      const res = actionBuildWalledRoom(
+        gameState,
+        rect.x1,
+        rect.y1,
+        rect.x2,
+        rect.y2,
+        tool.roomType,
+        undefined,
+        tool.wallMaterial
+      );
+      if (res.error) {
+        sfx.error();
+        notify(res.error);
+      } else {
+        sfx.place();
+        commitConstruction(`Build walled ${tool.roomType} room`, gameState, res.state);
+        notify('Walled room built');
+      }
+    } else if (tool.kind === 'resize_room') {
+      const res = actionResizeRoomFromRect(
+        gameState,
+        tool.roomId,
+        rect.x1,
+        rect.y1,
+        rect.x2,
+        rect.y2
+      );
+      if (res.error) {
+        sfx.error();
+        notify(res.error);
+      } else {
+        sfx.place();
+        commitConstruction('Resize room', gameState, res.state);
+        setTool({ kind: 'select' });
+        notify('Room resized');
+      }
+    }
+  };
+
+  const handleStoreFurniture = (fid: string) => {
+    const res = actionStoreFurniture(gameState, fid);
+    if (res.error) {
+      sfx.error();
+      notify(res.error);
+    } else {
+      sfx.click();
+      commitConstruction('Store furniture', gameState, res.state);
+      notify('Stored furniture in inventory');
+    }
+  };
+
+  const handleSellInventoryItem = (inventoryItemId: string) => {
+    const res = actionSellInventoryFurniture(gameState, inventoryItemId);
+    if (res.error) {
+      sfx.error();
+      notify(res.error);
+    } else {
+      sfx.cash();
+      commitConstruction('Sell stored furniture', gameState, res.state);
+      if (tool.kind === 'retrieve_furniture' && tool.inventoryItemId === inventoryItemId) {
+        setTool({ kind: 'select' });
+      }
+      notify('Sold stored furniture');
+    }
+  };
+
+  const handleUpdateRoom = (roomId: string, updates: { name?: string; roomType?: RoomType }) => {
+    const res = actionUpdateRoom(gameState, roomId, updates);
+    if (res.error) {
+      sfx.error();
+      notify(res.error);
+    } else {
+      commitConstruction('Edit room', gameState, res.state);
+    }
+  };
+
+  const handleDeleteRoom = (roomId: string) => {
+    const next = actionDeleteRoom(gameState, roomId);
+    if (next !== gameState) {
+      sfx.click();
+      commitConstruction('Clear room zone', gameState, next);
+      notify('Room zone cleared (walls & furniture preserved)');
+    }
+  };
+
+  const handleApplyRoomFloor = (roomId: string, floor: FloorType) => {
+    const res = actionApplyFloorToRoom(gameState, roomId, floor);
+    if (res.error) {
+      sfx.error();
+      notify(res.error);
+    } else {
+      sfx.place();
+      commitConstruction('Apply room flooring', gameState, res.state);
+    }
+  };
+
+  const handleApplyRoomWallMaterial = (roomId: string, wallMaterial: WallMaterialType) => {
+    const res = actionApplyWallMaterialToRoom(gameState, roomId, wallMaterial);
+    if (res.error) {
+      sfx.error();
+      notify(res.error);
+    } else {
+      sfx.place();
+      commitConstruction('Apply room wall finish', gameState, res.state);
     }
   };
 
@@ -407,6 +638,10 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
   };
 
   const visibleProjects = gameState.projects.slice(0, 2);
+  const canUndo = constructionHistory.undoStack.length > 0;
+  const canRedo = constructionHistory.redoStack.length > 0;
+  const nextUndoLabel = constructionHistory.undoStack[constructionHistory.undoStack.length - 1]?.label;
+  const nextRedoLabel = constructionHistory.redoStack[constructionHistory.redoStack.length - 1]?.label;
 
   const navItems: Array<{ id: Exclude<DrawerTab, null>; label: string; icon: React.ReactNode; badge?: number }> = [
     { id: 'build', label: 'Build', icon: <Hammer className="w-4 h-4 shrink-0" /> },
@@ -420,7 +655,6 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
 
   const selectBuildTool = (nextTool: BuildToolMode) => {
     setTool(nextTool);
-    // On mobile/tablet portrait, auto-close Build drawer when picking a placement tool so the user can place directly on the office canvas!
     if (nextTool.kind !== 'select' && typeof window !== 'undefined' && window.innerWidth < 768) {
       setActiveDrawer(null);
     }
@@ -431,7 +665,6 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
       {/* Responsive Top Studio Header */}
       <header className="shrink-0 bg-[#151c27] border-b border-[#283345] z-30">
         <div className="px-3 sm:px-4 py-2 md:h-14 md:py-0 flex flex-wrap md:flex-nowrap items-center justify-between gap-2 md:gap-4">
-          {/* Zone 1: Company Name & Reputation */}
           <div className="flex items-center gap-2 min-w-0 flex-1 md:flex-initial">
             <Building2 className="w-4 h-4 text-[#e07a38] shrink-0" />
             <span className="font-display font-bold text-sm sm:text-base text-white truncate">
@@ -442,7 +675,6 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
             </span>
           </div>
 
-          {/* Mobile Cash + Actions on Row 1, Desktop Actions on Right */}
           <div className="flex items-center gap-2 shrink-0 md:order-3">
             <div className="md:hidden font-mono-tabular text-xs font-bold whitespace-nowrap mr-1">
               <span className={gameState.finance.cash >= 0 ? 'text-emerald-400' : 'text-red-400'}>
@@ -468,7 +700,6 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
             </button>
           </div>
 
-          {/* Zone 2: Simulation Clock, Speed & Desktop Cash */}
           <div className="w-full md:w-auto flex items-center justify-between md:justify-center gap-2 sm:gap-4 pt-1.5 md:pt-0 border-t border-[#222c3d] md:border-t-0 md:order-2">
             <div className="flex items-center gap-0.5 sm:gap-1 bg-[#0f141c] border border-[#283345] rounded p-0.5 sm:p-1">
               <span className="px-1.5 sm:px-2 text-[11px] sm:text-xs font-mono-tabular text-slate-200 whitespace-nowrap">
@@ -540,6 +771,11 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
           selectedEmployeeId={selectedEmployeeId}
           selectedFurnitureId={selectedFurnitureId}
           onTileAction={handleTileAction}
+          onRoomDragComplete={handleRoomDragComplete}
+          onCancelOperation={() => {
+            setTool({ kind: 'select' });
+            notify('Cancelled build operation');
+          }}
           onSelectEmployee={setSelectedEmployeeId}
           onSelectFurniture={setSelectedFurnitureId}
           zoom={zoom}
@@ -600,23 +836,47 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
           )}
 
           {tool.kind !== 'select' && (
-            <div className="pointer-events-auto bg-[#151c27]/95 border border-[#e07a38] rounded px-3 py-1.5 flex flex-wrap items-center gap-2 text-xs shadow-lg">
-              <span className="text-white font-medium">
-                Build: <strong className="text-amber-300 capitalize">{tool.kind.replace('_', ' ')}</strong>
+            <div className="pointer-events-auto bg-[#151c27]/95 border border-[#e07a38] rounded px-3 py-1.5 flex flex-wrap items-center gap-1.5 text-xs shadow-lg">
+              <span className="text-white font-medium mr-1">
+                Build: <strong className="text-amber-300 capitalize">{tool.kind.replace(/_/g, ' ')}</strong>
               </span>
+              {(tool.kind === 'furniture' ||
+                tool.kind === 'move_furniture' ||
+                tool.kind === 'retrieve_furniture') && (
+                <button
+                  type="button"
+                  onClick={() => setRotation((r) => ((r + 1) % 4) as Direction)}
+                  className="px-2 py-1 bg-[#232f42] hover:bg-[#2d3d56] rounded text-slate-100 cursor-pointer"
+                >
+                  Rotate ({rotation * 90}°)
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => setRotation((r) => ((r + 1) % 4) as Direction)}
-                className="px-2 py-1 bg-[#232f42] hover:bg-[#2d3d56] rounded text-slate-100 cursor-pointer"
+                onClick={handleUndo}
+                disabled={!canUndo}
+                aria-label="Undo last construction"
+                className="px-2 py-1 bg-[#232f42] hover:bg-[#2d3d56] disabled:opacity-40 rounded text-slate-100 flex items-center gap-1 cursor-pointer"
               >
-                Rotate ({rotation * 90}°)
+                <Undo2 className="w-3 h-3" />
+                <span>Undo</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleRedo}
+                disabled={!canRedo}
+                aria-label="Redo construction"
+                className="px-2 py-1 bg-[#232f42] hover:bg-[#2d3d56] disabled:opacity-40 rounded text-slate-100 flex items-center gap-1 cursor-pointer"
+              >
+                <Redo2 className="w-3 h-3" />
+                <span>Redo</span>
               </button>
               <button
                 type="button"
                 onClick={() => setTool({ kind: 'select' })}
                 className="px-2 py-1 bg-[#e07a38] text-slate-950 font-semibold rounded cursor-pointer"
               >
-                Done
+                Cancel
               </button>
             </div>
           )}
@@ -672,11 +932,12 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
             const nextDir = ((target.direction + 1) % 4) as Direction;
             const res = actionMoveFurniture(gameState, fid, target.x, target.y, nextDir);
             if (res.error) notify(res.error);
-            else setGameState(res.state);
+            else commitConstruction('Rotate furniture', gameState, res.state);
           }}
+          onStoreFurniture={handleStoreFurniture}
           onSellFurniture={(fid) => {
             sfx.cash();
-            setGameState(actionSellFurniture(gameState, fid));
+            commitConstruction('Sell furniture', gameState, actionSellFurniture(gameState, fid));
           }}
         />
 
@@ -704,9 +965,20 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
                   tool={tool}
                   rotation={rotation}
                   showRoomOverlay={showRoomOverlay}
+                  canUndo={canUndo}
+                  canRedo={canRedo}
+                  nextUndoLabel={nextUndoLabel}
+                  nextRedoLabel={nextRedoLabel}
                   onSelectTool={selectBuildTool}
                   onRotate={() => setRotation((r) => ((r + 1) % 4) as Direction)}
                   onToggleRoomOverlay={() => setShowRoomOverlay((v) => !v)}
+                  onUndo={handleUndo}
+                  onRedo={handleRedo}
+                  onSellInventoryItem={handleSellInventoryItem}
+                  onUpdateRoom={handleUpdateRoom}
+                  onDeleteRoom={handleDeleteRoom}
+                  onApplyRoomFloor={handleApplyRoomFloor}
+                  onApplyRoomWallMaterial={handleApplyRoomWallMaterial}
                 />
               )}
               {activeDrawer === 'staff' && (
@@ -781,7 +1053,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
         )}
       </main>
 
-      {/* Bottom Action Bar (justify-start on small screens so left items are never clipped) */}
+      {/* Bottom Action Bar */}
       <nav className="shrink-0 bg-[#151c27] border-t border-[#283345] px-2 sm:px-4 py-2 flex items-center justify-start md:justify-center gap-1.5 sm:gap-2 overflow-x-auto overscroll-x-contain z-30">
         {navItems.map((item) => {
           const open = activeDrawer === item.id;

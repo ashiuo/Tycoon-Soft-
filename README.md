@@ -16,7 +16,7 @@ An original browser-based, pixel-art video game development company management s
 - **Frontend**: React 19, TypeScript, Tailwind CSS v4
 - **Rendering**: HTML5 Canvas 2D pixel-art sprite engine with nearest-neighbor scaling
 - **Build & Tooling**: Vite 8, Vitest, `tsc --noEmit`
-- **Persistence**: Client-side IndexedDB (`studio_tycoon_db`) with schema validation and automatic `v1 -> v2` save migration
+- **Persistence**: Client-side IndexedDB (`studio_tycoon_db`) with schema validation and automatic `v1/v2 -> v3` save migration
 
 ## Installation & Commands
 
@@ -34,15 +34,17 @@ npm install
 
 ## Implemented vs Planned Systems
 
-### Currently Implemented (Phases 0–1 + Multi-Team Depth)
-- Company creation & multi-slot IndexedDB persistence (`SAVE_SCHEMA_VERSION = 2`, `DB_VERSION = 1`)
+### Currently Implemented (Phases 0–2)
+- Company creation & multi-slot IndexedDB persistence (`SAVE_SCHEMA_VERSION = 3`, `DB_VERSION = 1`)
 - Responsive desktop, tablet portrait, and mobile portrait interfaces + office camera pan/zoom
-- Grid construction, 10 room types with equipment/layout/daylight synergies & penalties, BFS employee pathfinding
+- Persistent company furniture inventory (`Store` without refund/upkeep, free `Retrieve` preserving IDs, and `Sell` at 60% resale)
+- Drag-to-draw room zones and walled room construction with live preview, room resizing/renaming/retyping, non-rectangular tile edits, and expanded historical flooring, wall finishes, and decor
+- Session-bounded construction Undo/Redo (`Ctrl+Z` / `Ctrl+Y`) reversing/reapplying layout and exact financial ledger entries without duplicate transactions
+- 10 room types with equipment/layout/daylight synergies & penalties, BFS employee pathfinding
 - Multi-team production, employee specializations, incompatible task guards, research tree (9 categories), proprietary engine building/upgrading
 - Publishing models, distribution channels, active competitor R&D/launches, and monthly financial P&L ledger
 
 ### Planned Phases
-- **Phase 2 (Office Construction)**: Separate company furniture inventory (`Store` / `Retrieve` / `Sell`), drag-to-draw rectangular/flexible room creation and editing, bounded construction undo/redo with exact financial reversal, and expanded office materials/decor.
 - **Phase 3 (Visual Refinement)**: Expanded pixel-art furniture/material sprites, activity-driven employee animations, and optional reduced-motion-aware contextual pixel particles.
 - **Phase 4 (Deeper Studio Operations)**: Contract work, genre/feature mastery depth, expanded publishing contracts, and industry milestone events.
 - **Phase 5 (Hardware)**: Modular console, handheld, PC, CPU/GPU, and peripheral R&D, component bills of materials, prototyping, and manufacturing.
