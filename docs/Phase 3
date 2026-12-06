@@ -1,0 +1,399 @@
+STUDIO TYCOON — PHASE 3: VISUAL UPGRADE + DEVELOPER GOD MODE
+
+Repository: "ashiuo/Tycoon-Soft-"
+Branch: "main" only
+Starting commit: "e25bb793660eacbc282d5b060bf780f6c1cd80a1"
+
+Objective
+
+Implement Phase 3 visual improvements and a comprehensive Developer God Mode for testing.
+
+Inspect the current implementation before making changes. Preserve Phase 2 construction systems, inventory, room editing, undo/redo, save compatibility, and existing gameplay.
+
+Work directly on "main". Implement in tested, coherent stages and commit completed work.
+
+1. DEVELOPER GOD MODE
+
+Create a dedicated developer control panel accessible through a clearly identifiable developer-only interface.
+
+It must not look like an ordinary player management panel.
+
+Include:
+
+Company controls
+
+- Add or remove company money.
+- Set company cash to a chosen amount.
+- Toggle unlimited money.
+- Change company reputation.
+- Adjust company popularity and market presence where supported.
+- Modify company progression and unlock conditions.
+- Toggle selected operating expenses for testing.
+
+Time controls
+
+- Pause and resume simulation.
+- Advance one day.
+- Advance one week.
+- Advance one month.
+- Advance one year.
+- Set the simulation date.
+- Change simulation speed.
+- Quickly reach a selected historical year.
+
+Employee controls
+
+- Generate employees.
+- Hire employees instantly.
+- Remove employees safely.
+- Modify skills and experience.
+- Adjust morale and fatigue.
+- Assign specializations.
+- Test employee productivity.
+- Reassign employees and workstations.
+
+Office and construction controls
+
+- Add furniture directly to inventory.
+- Spawn furniture into the office.
+- Remove selected furniture.
+- Unlock construction materials.
+- Unlock furniture regardless of historical availability.
+- Expand the office for testing.
+- Modify room quality where appropriate.
+- Reset office test layouts.
+
+Technology controls
+
+- Unlock technologies.
+- Complete research instantly.
+- Change research progress.
+- Unlock engines and engine upgrades.
+- Bypass historical restrictions for testing.
+
+Game development controls
+
+- Create test projects.
+- Complete project stages instantly.
+- Modify project quality and development progress.
+- Generate test releases.
+- Simulate sales and reviews where supported.
+- Test different genres and platforms.
+
+Market controls
+
+- Generate market events.
+- Simulate competitor activity.
+- Modify demand and market trends where supported.
+- Trigger testing scenarios for product launches and sales.
+
+Visual testing controls
+
+- Toggle employee animations.
+- Toggle particles.
+- Change visual effect intensity.
+- Preview different furniture and materials.
+- Test UI scaling and screen layouts.
+- Toggle reduced-motion behavior.
+
+Diagnostics
+
+Display useful information such as:
+
+- Current simulation date.
+- Current game state.
+- Employee count.
+- Furniture count and inventory count.
+- Active projects.
+- Company finances.
+- Simulation speed.
+- Current save slot.
+- Relevant system warnings.
+- Performance information where available.
+
+Do not display fake diagnostic information. Every value must come from actual game state or an explicitly identified diagnostic estimate.
+
+2. GOD MODE SAFETY
+
+This is essential.
+
+God Mode must be designed for development and testing, not normal progression.
+
+Requirements:
+
+1. God Mode must be disabled by default.
+2. Access should be clearly marked as developer functionality.
+3. Do not accidentally expose destructive controls to ordinary players.
+4. Prefer a development-only access mechanism or explicit developer setting.
+5. If a production build can contain God Mode, keep it disabled unless deliberately enabled.
+6. Show a persistent visual indicator whenever God Mode is active.
+7. Require confirmation for destructive actions.
+8. Validate every action through the existing game state/action architecture.
+9. Do not directly mutate unrelated state from UI components.
+10. Preserve save integrity.
+
+Test save isolation
+
+Provide a safe way to use God Mode without damaging normal company saves.
+
+Prefer a dedicated disposable test session or test save slot.
+
+Requirements:
+
+- Clearly identify test sessions.
+- Prevent accidental overwriting of ordinary saves.
+- Allow resetting a test session.
+- Make it clear when changes are being made to a normal save.
+- Do not silently transfer test modifications into ordinary saves.
+- Preserve existing save migration behavior.
+
+If full isolation requires architectural work, implement the safest practical version and document its limitations.
+
+3. PIXEL-ART AND UI REFINEMENT
+
+Improve the visual quality of the entire game.
+
+The target is a polished pixel-art management game with a consistent visual identity.
+
+Review:
+
+- Title screen.
+- Main workspace.
+- Office canvas.
+- Construction interface.
+- Management panels.
+- Employee interface.
+- Research interface.
+- Projects.
+- Market.
+- Finances.
+- Reports.
+- Dialogs and notifications.
+
+Improve:
+
+- Layout and spacing.
+- Typography.
+- Icons.
+- Panel hierarchy.
+- Buttons.
+- Menus.
+- Borders and backgrounds.
+- Selection indicators.
+- Hover and focus states.
+- Feedback and transitions.
+
+Avoid generic SaaS dashboard styling.
+
+Keep the interface consistent with the pixel-art world.
+
+4. PIXEL-ART ASSET EXPANSION
+
+Improve and expand office visuals.
+
+Include:
+
+- More furniture variations.
+- Better desks and chairs.
+- Cabinets and shelves.
+- Sofas and reception furniture.
+- Plants and decorations.
+- Lamps and lighting.
+- Computers and monitors.
+- Office equipment.
+- Different flooring and wall appearances.
+- Historical furniture variations.
+
+Maintain:
+
+- Consistent perspective.
+- Consistent proportions.
+- Crisp pixel edges.
+- Coherent palettes.
+- Nearest-neighbor scaling.
+- Appropriate visual layering.
+
+Do not use blurry or inconsistent assets.
+
+5. EMPLOYEE ANIMATIONS
+
+Make the office feel alive.
+
+Add activity-driven animations appropriate to employee roles and assignments:
+
+- Typing.
+- Programming.
+- Drawing and designing.
+- Sound development.
+- Testing.
+- Research.
+- Conversations.
+- Walking.
+- Sitting.
+- Breaks.
+- Celebrations.
+- Fatigue and frustration.
+
+Animations should reflect actual employee activities when possible.
+
+Avoid random animations that contradict employee assignments.
+
+Separate animation and rendering from simulation logic.
+
+6. ENVIRONMENTAL EFFECTS AND PARTICLES
+
+Add subtle contextual effects:
+
+- Monitor glow.
+- Equipment indicator lights.
+- Typing activity.
+- Research completion.
+- Construction placement.
+- Furniture placement.
+- Product launches.
+- Manufacturing effects for future systems.
+- Ambient office effects.
+
+Requirements:
+
+- Scalable effect quality.
+- Performance-conscious rendering.
+- Reduced-motion support.
+- Optional particle effects.
+- No effect on simulation outcomes.
+- Avoid excessive visual clutter.
+
+7. RESPONSIVE AND INTERACTION POLISH
+
+Test and improve:
+
+- 1920 × 1080.
+- 1366 × 768.
+- 768 × 1024.
+- 390 × 844.
+- 360 × 800.
+
+Ensure:
+
+- No unintended horizontal overflow.
+- Readable text.
+- Accessible controls.
+- Appropriate touch targets.
+- No keyboard-obstructed inputs.
+- Clear separation between office camera movement and interface scrolling.
+
+Add smooth, restrained feedback for:
+
+- Buttons.
+- Menus.
+- Panels.
+- Notifications.
+- Construction previews.
+- Selection.
+- Dialogs.
+
+8. FUTURE PRICE BALANCING PREPARATION
+
+We will perform a separate economy and price-balancing pass afterward.
+
+Do not rebalance prices in this task.
+
+Instead, inspect the existing economic catalogs and identify how prices are currently defined.
+
+Prepare the architecture so that future balancing is straightforward.
+
+Where practical:
+
+- Centralize item purchase prices.
+- Centralize construction costs.
+- Centralize furniture resale values or resale rules.
+- Centralize operating costs.
+- Centralize salary definitions.
+- Centralize research costs.
+- Centralize product development costs.
+- Centralize recurring infrastructure costs when those systems exist.
+
+Use data-driven configuration rather than scattering price constants throughout UI components.
+
+Keep historical availability separate from pricing.
+
+Do not change existing economic values unless required to fix a clear bug. Report duplicated or inconsistent pricing definitions for the later balancing stage.
+
+9. ENGINEERING REQUIREMENTS
+
+- Preserve Phase 2 functionality.
+- Keep simulation logic separate from UI and rendering.
+- Use existing action validation and state architecture.
+- Maintain TypeScript correctness.
+- Preserve stable IDs.
+- Avoid duplicated state.
+- Avoid unnecessary dependencies.
+- Preserve old saves.
+- Test save/load behavior.
+- Do not introduce performance-heavy rendering.
+- Keep the game playable.
+
+10. TESTING
+
+Test God Mode actions individually.
+
+At minimum:
+
+- Money adjustments update finances correctly.
+- Unlimited money does not corrupt the ledger.
+- Time controls advance the simulation correctly.
+- Employee changes preserve valid assignments.
+- Furniture spawning respects occupancy and IDs.
+- Technology unlocking works.
+- Project testing controls preserve valid project state.
+- Test sessions do not overwrite normal saves.
+- Resetting a test session works safely.
+- Disabling God Mode restores normal restrictions.
+- Visual toggles work.
+- Existing Phase 2 tests still pass.
+- Existing save migrations still work.
+- Production build succeeds.
+
+Do not claim tests passed unless they were actually executed.
+
+11. GIT REQUIREMENTS
+
+- Work directly on "main".
+- Inspect the current repository state first.
+- Preserve unrelated changes.
+- Do not reset or force-push.
+- Do not rewrite history.
+- Review the full diff.
+- Test before committing.
+- Commit completed stages directly to "main".
+- Report exact commit hashes.
+
+Suggested commit boundaries:
+
+- "feat(dev): add isolated developer god mode"
+- "feat(ui): refine pixel art interface"
+- "feat(office): expand furniture and visual assets"
+- "feat(office): add activity-driven employee animations"
+- "feat(effects): add contextual pixel particles"
+- "refactor(economy): centralize price configuration"
+
+Only create commits for work actually completed and verified.
+
+12. FINAL REPORT
+
+Report:
+
+- Features implemented.
+- Exact files changed.
+- God Mode controls available.
+- How to activate God Mode.
+- How test-session isolation works.
+- Tests and build results.
+- Known limitations.
+- Price configuration changes made without changing prices.
+- Commit hashes.
+- Remaining work.
+
+Do not stop after producing a plan. Begin implementation.
+
+Final objective: Make Studio Tycoon substantially more polished, provide a powerful and safe testing environment, and prepare the economic architecture for a dedicated price-balancing phase.
