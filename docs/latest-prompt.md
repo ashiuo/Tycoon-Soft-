@@ -1,50 +1,26 @@
-Task 002 — Final Accounting Reconciliation
+Task 002 — Final Asset Accounting Clarification
 
-Revise "docs/latest-answer.md" only.
+Update "docs/latest-answer.md" only.
 
-Resolve the remaining accounting ambiguities before implementation:
+Resolve these two remaining issues:
 
-1. Publisher advances
+1. Construction assets
    
-   - Treat the advance as cash received and a publisher-advance liability.
-   - Recoup it exclusively from the publisher's agreed royalty share.
-   - The publisher retains the recouped share until the advance is recovered.
-   - The studio receives its normal net share during recoupment.
-   - Reduce the liability by the amount recouped.
-   - Recognize the corresponding sales revenue without counting the original advance as revenue twice.
-   - Include a numerical example covering the advance, weekly sales, publisher share, studio cash receipt, and remaining liability.
+   - Construction, expansion, structural improvements, and permanent renovations must create or increase an aggregate Facility Improvement Asset.
+   - Track its total capitalized value independently of individual OfficeTile records.
+   - Define how demolition and renovation reduce that asset value.
+   - Define a reasonable useful-life/depreciation policy, or explicitly document why a particular improvement is not depreciated.
+   - Ensure CapEx is represented in both cash-flow reporting and the asset register.
+   - Do not create synthetic asset value without corresponding actual construction spending.
 
-2. Research and development
+2. Refurbishment versus maintenance
    
-   - Default technology research and proprietary engine development to R&D expenses when paid.
-   - Do not classify research automatically as CapEx.
-   - Define a separate capitalization rule only if a clearly identifiable asset is created.
-   - Keep project production spending distinct from research spending.
+   - Routine maintenance is an operating expense.
+   - Refurbishment that only restores condition is an operating expense.
+   - A refurbishment that demonstrably extends useful life or increases asset capacity may be capitalized, with a corresponding asset-value adjustment.
+   - Prevent the same payment from being counted as both an expense and CapEx.
+   - Define how the distinction affects depreciation and resale book value.
 
-3. Project spending
-   
-   - Deduct actual daily production spending from cash on the simulation day it occurs.
-   - Update the monthly accumulator on that same day.
-   - Permit compact weekly or monthly ledger presentation without delaying accounting updates.
-   - Preserve exact cancellation and completion accounting.
+Preserve all existing approved decisions and reconciled accounting rules.
 
-4. Asset register
-   
-   - Define separate asset treatment for construction improvements, furniture, and equipment.
-   - Specify useful-life assumptions, depreciation, disposal, resale, and refurbishment.
-   - Do not depreciate ordinary expenses or assets that the game does not actually track.
-
-5. Financial classification
-   
-   - Classify loan interest as a financing expense, separate from operating expenses.
-   - Define operating profit, depreciation, interest, and net profit consistently.
-   - Ensure every transaction category has one unambiguous effect on cash, profit, assets, liabilities, or equity.
-
-6. Historical calibration
-   
-   - Clearly label economic index values as configurable game estimates, not verified historical statistics.
-   - Document the assumptions and identify which values require later calibration.
-
-Preserve the seven approved architectural decisions and the existing staged rollout.
-
-Do not modify source code, prices, formulas, progression, save schemas, or game behavior. Do not begin implementation. Update "docs/latest-answer.md" and provide a concise report of the exact changes.
+Do not modify game code, prices, formulas, progression, save schemas, or gameplay. Do not begin implementation. Update "docs/latest-answer.md" and report the exact changes.
