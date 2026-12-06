@@ -21,7 +21,7 @@ import {
   ReleasedGame,
   TargetAudience,
 } from '../../types';
-import { recordTransaction } from '../economy/financeSystem';
+import { recordPublisherAdvanceWriteOff, recordTransaction } from '../economy/financeSystem';
 import {
   calculateEmployeeProductivity,
   generateCandidates,
@@ -921,7 +921,7 @@ export function devTriggerWeeklyMarketAndSales(state: GameState): GameState {
     era,
     state.company
   );
-  const finance =
+  let finance =
     res.weeklyRevenue > 0
       ? recordTransaction(
           state.finance,
@@ -931,6 +931,15 @@ export function devTriggerWeeklyMarketAndSales(state: GameState): GameState {
           res.weeklyRevenue
         )
       : state.finance;
+
+  for (const writeOff of res.advanceWriteOffs) {
+    finance = recordPublisherAdvanceWriteOff(
+      finance,
+      state.date,
+      writeOff.title,
+      writeOff.amount
+    );
+  }
 
   return {
     ...state,

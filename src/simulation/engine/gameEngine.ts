@@ -38,6 +38,7 @@ import {
   canAfford,
   createInitialFinance,
   processMonthEndFinances,
+  recordPublisherAdvanceWriteOff,
   recordTransaction,
   repayStudioLoan,
   takeStudioLoan,
@@ -238,6 +239,29 @@ export function tickSimulationDay(state: GameState): TickResult {
   let finance = state.finance;
   let company = state.company;
 
+  if (isNewMonth) {
+    finance = processMonthEndFinances(
+      finance,
+      prevDate.year,
+      prevDate.month,
+      nextDate,
+      state.office,
+      steppedEmployees,
+      era,
+      state.devOverrides
+    );
+    events.push({
+      type: 'month_end',
+      message: `Monthly payroll & studio expenses processed`,
+    });
+    if (finance.isBankrupt && !state.devOverrides?.unlimitedMoney) {
+      events.push({
+        type: 'bankrupt',
+        message: 'Studio cash fell below credit limit!',
+      });
+    }
+  }
+
   if (isNewWeek) {
     const marketStep = stepMarketWeekly(market, releasedGames, nextDate, era, company);
     market = marketStep.market;
@@ -250,6 +274,14 @@ export function tickSimulationDay(state: GameState): TickResult {
         'game_sales',
         'Weekly game sales revenue',
         marketStep.weeklyRevenue
+      );
+    }
+    for (const writeOff of marketStep.advanceWriteOffs) {
+      finance = recordPublisherAdvanceWriteOff(
+        finance,
+        nextDate,
+        writeOff.title,
+        writeOff.amount
       );
     }
     if (marketStep.fansGained > 0) {
@@ -275,29 +307,6 @@ export function tickSimulationDay(state: GameState): TickResult {
       receptionBonus
     );
     candidates = [...candidates, ...fresh];
-  }
-
-  if (isNewMonth) {
-    finance = processMonthEndFinances(
-      finance,
-      prevDate.year,
-      prevDate.month,
-      nextDate,
-      state.office,
-      steppedEmployees,
-      era,
-      state.devOverrides
-    );
-    events.push({
-      type: 'month_end',
-      message: `Monthly payroll & studio expenses processed`,
-    });
-    if (finance.isBankrupt && !state.devOverrides?.unlimitedMoney) {
-      events.push({
-        type: 'bankrupt',
-        message: 'Studio cash fell below credit limit!',
-      });
-    }
   }
 
   if (isNewYear) {
@@ -494,7 +503,7 @@ export function actionSellFurniture(state: GameState, furnitureId: string): Game
   const finance = recordTransaction(
     state.finance,
     state.date,
-    'furniture',
+    'furniture_sale',
     `Sold ${item.name}`,
     refund
   );
@@ -566,7 +575,7 @@ export function actionSellInventoryFurniture(
   const finance = recordTransaction(
     state.finance,
     state.date,
-    'furniture',
+    'furniture_sale',
     `Sold stored ${item.name}`,
     refund
   );
@@ -1365,7 +1374,7 @@ export function actionCreateProject(
     finance = recordTransaction(
       finance,
       state.date,
-      'game_sales',
+      'publisher_advance',
       `Publisher advance (${publisherOffer?.name}) for "${project.title}"`,
       advance
     );

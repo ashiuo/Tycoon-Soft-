@@ -122,37 +122,61 @@ export const FinancePanel: React.FC<FinancePanelProps> = ({
                   <th className="py-2 px-3 font-medium text-right">Revenue</th>
                   <th className="py-2 px-3 font-medium text-right">Salaries</th>
                   <th className="py-2 px-3 font-medium text-right">Rent/Upkeep</th>
-                  <th className="py-2 px-3 font-medium text-right">Projects/Build</th>
+                  <th className="py-2 px-3 font-medium text-right">Ops (Dev/Mkt)</th>
+                  <th className="py-2 px-3 font-medium text-right">CapEx</th>
+                  <th className="py-2 px-3 font-medium text-right">Int / Non-Op</th>
                   <th className="py-2 px-3 font-medium text-right">Net Profit</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#1e2736] font-mono-tabular">
-                {[...gameState.finance.monthlyHistory].reverse().slice(0, 12).map((m) => (
-                  <tr key={`${m.year}-${m.month}`}>
-                    <td className="py-2 px-3 font-sans text-slate-200">
-                      {formatMonthYear(m.year, m.month)}
-                    </td>
-                    <td className="py-2 px-3 text-right text-emerald-400">
-                      ${m.revenue.toLocaleString()}
-                    </td>
-                    <td className="py-2 px-3 text-right text-slate-300">
-                      -${m.salaries.toLocaleString()}
-                    </td>
-                    <td className="py-2 px-3 text-right text-slate-300">
-                      -${m.rentAndUpkeep.toLocaleString()}
-                    </td>
-                    <td className="py-2 px-3 text-right text-slate-300">
-                      -${(m.development + m.marketing + m.construction + m.researchAndTraining).toLocaleString()}
-                    </td>
-                    <td
-                      className={`py-2 px-3 text-right font-semibold ${
-                        m.netProfit >= 0 ? 'text-emerald-400' : 'text-red-400'
-                      }`}
-                    >
-                      {m.netProfit >= 0 ? '+' : '-'}${Math.abs(m.netProfit).toLocaleString()}
-                    </td>
-                  </tr>
-                ))}
+                {[...gameState.finance.monthlyHistory].reverse().slice(0, 12).map((m) => {
+                  const opsTotal =
+                    m.development + m.marketing + m.researchAndTraining + (m.other ?? 0);
+                  const capexTotal = m.capex ?? m.construction;
+                  const nonOpNet = (m.nonOperatingIncome ?? 0) - (m.interest ?? 0);
+                  return (
+                    <tr key={`${m.year}-${m.month}`}>
+                      <td className="py-2 px-3 font-sans text-slate-200">
+                        {formatMonthYear(m.year, m.month)}
+                      </td>
+                      <td className="py-2 px-3 text-right text-emerald-400">
+                        ${m.revenue.toLocaleString()}
+                      </td>
+                      <td className="py-2 px-3 text-right text-slate-300">
+                        -${m.salaries.toLocaleString()}
+                      </td>
+                      <td className="py-2 px-3 text-right text-slate-300">
+                        -${m.rentAndUpkeep.toLocaleString()}
+                      </td>
+                      <td className="py-2 px-3 text-right text-slate-300">
+                        -${opsTotal.toLocaleString()}
+                      </td>
+                      <td className="py-2 px-3 text-right text-sky-300">
+                        ${capexTotal.toLocaleString()}
+                      </td>
+                      <td
+                        className={`py-2 px-3 text-right ${
+                          nonOpNet > 0
+                            ? 'text-emerald-400'
+                            : nonOpNet < 0
+                            ? 'text-amber-300'
+                            : 'text-slate-500'
+                        }`}
+                      >
+                        {nonOpNet === 0
+                          ? '$0'
+                          : `${nonOpNet > 0 ? '+' : '-'}$${Math.abs(nonOpNet).toLocaleString()}`}
+                      </td>
+                      <td
+                        className={`py-2 px-3 text-right font-semibold ${
+                          m.netProfit >= 0 ? 'text-emerald-400' : 'text-red-400'
+                        }`}
+                      >
+                        {m.netProfit >= 0 ? '+' : '-'}${Math.abs(m.netProfit).toLocaleString()}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -183,10 +207,16 @@ export const FinancePanel: React.FC<FinancePanelProps> = ({
                   <td className="py-1.5 px-3 font-sans text-slate-200">{entry.description}</td>
                   <td
                     className={`py-1.5 px-3 text-right ${
-                      entry.amount >= 0 ? 'text-emerald-400' : 'text-red-400'
+                      entry.nonCashAmount
+                        ? 'text-cyan-300'
+                        : entry.amount >= 0
+                        ? 'text-emerald-400'
+                        : 'text-red-400'
                     }`}
                   >
-                    {entry.amount >= 0 ? '+' : '-'}${Math.abs(entry.amount).toLocaleString()}
+                    {entry.nonCashAmount
+                      ? `Non-cash +$${entry.nonCashAmount.toLocaleString()}`
+                      : `${entry.amount >= 0 ? '+' : '-'}$${Math.abs(entry.amount).toLocaleString()}`}
                   </td>
                   <td className="py-1.5 px-3 text-right text-slate-300">
                     ${entry.balanceAfter.toLocaleString()}

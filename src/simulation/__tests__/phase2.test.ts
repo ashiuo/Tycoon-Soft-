@@ -147,12 +147,13 @@ describe('Phase 2 — Furniture Inventory, Room Construction, Materials & Undo/R
       const placedId = p2.state.office.furniture[p2.state.office.furniture.length - 2].id;
       const toStoreId = p2.state.office.furniture[p2.state.office.furniture.length - 1].id;
 
-      // Sell placed item
+      // Sell placed item (asset disposal increases cash without inflating operating revenue)
       const cashBeforeSellPlaced = p2.state.finance.cash;
       const revBeforeSellPlaced = p2.state.finance.totalRevenue;
       const soldPlaced = actionSellFurniture(p2.state, placedId);
       expect(soldPlaced.finance.cash).toBe(cashBeforeSellPlaced + expectedRefund);
-      expect(soldPlaced.finance.totalRevenue).toBe(revBeforeSellPlaced + expectedRefund);
+      expect(soldPlaced.finance.totalRevenue).toBe(revBeforeSellPlaced);
+      expect(soldPlaced.finance.ledger[0].category).toBe('furniture_sale');
       expect(soldPlaced.finance.ledger[0].amount).toBe(expectedRefund);
 
       // Store second item then sell from inventory
@@ -166,8 +167,9 @@ describe('Phase 2 — Furniture Inventory, Room Construction, Materials & Undo/R
       const soldStored = actionSellInventoryFurniture(stored.state, toStoreId);
       expect(soldStored.error).toBeUndefined();
       expect(soldStored.state.finance.cash).toBe(cashBeforeSellStored + expectedRefund);
-      expect(soldStored.state.finance.totalRevenue).toBe(revBeforeSellStored + expectedRefund);
+      expect(soldStored.state.finance.totalRevenue).toBe(revBeforeSellStored);
       expect(soldStored.state.finance.ledger.length).toBe(ledgerLenBefore + 1);
+      expect(soldStored.state.finance.ledger[0].category).toBe('furniture_sale');
       expect(soldStored.state.office.inventory.some((i) => i.id === toStoreId)).toBe(false);
     });
 

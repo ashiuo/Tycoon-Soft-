@@ -202,6 +202,12 @@ export function calculateWeeklyGameSales(
   return { units, netRevenue };
 }
 
+export interface PublisherAdvanceWriteOff {
+  gameId: string;
+  title: string;
+  amount: number;
+}
+
 export function stepMarketWeekly(
   market: MarketState,
   releasedGames: ReleasedGame[],
@@ -213,9 +219,11 @@ export function stepMarketWeekly(
   releasedGames: ReleasedGame[];
   weeklyRevenue: number;
   fansGained: number;
+  advanceWriteOffs: PublisherAdvanceWriteOff[];
 } {
   let weeklyRevenue = 0;
   let fansGained = 0;
+  const advanceWriteOffs: PublisherAdvanceWriteOff[] = [];
 
   const updatedGames = releasedGames.map((game) => {
     if (game.activeWeeksRemaining <= 0) return game;
@@ -235,12 +243,25 @@ export function stepMarketWeekly(
       fansGained += Math.round(units * 0.08 * (distDef?.fanRetentionBonus ?? 1.0));
     }
 
+    const nextWeeksRemaining = game.activeWeeksRemaining - 1;
+    const remainingAdvance = game.publisherAdvanceRemaining ?? 0;
+    let nextAdvanceRemaining = remainingAdvance;
+    if (nextWeeksRemaining === 0 && remainingAdvance > 0) {
+      advanceWriteOffs.push({
+        gameId: game.id,
+        title: game.title,
+        amount: remainingAdvance,
+      });
+      nextAdvanceRemaining = 0;
+    }
+
     return {
       ...game,
       unitsSold: game.unitsSold + units,
       totalRevenue: game.totalRevenue + netRevenue,
       weeklySalesHistory: [...game.weeklySalesHistory, units],
-      activeWeeksRemaining: game.activeWeeksRemaining - 1,
+      activeWeeksRemaining: nextWeeksRemaining,
+      publisherAdvanceRemaining: nextAdvanceRemaining,
     };
   });
 
@@ -378,6 +399,7 @@ export function stepMarketWeekly(
     releasedGames: updatedGames,
     weeklyRevenue,
     fansGained,
+    advanceWriteOffs,
   };
 }
 

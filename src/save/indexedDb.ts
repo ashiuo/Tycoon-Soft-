@@ -12,7 +12,11 @@ import {
   SaveSlotMeta,
 } from '../types';
 import { getDefaultSpecialization, syncEmployeeIdCounter } from '../simulation/employees/employeeSystem';
-import { syncTransactionIdCounter } from '../simulation/economy/financeSystem';
+import {
+  buildMonthAccumulatorFromLedger,
+  createInitialFacilityAsset,
+  syncTransactionIdCounter,
+} from '../simulation/economy/financeSystem';
 import { syncMarketEventIdCounter } from '../simulation/market/marketSystem';
 import {
   deriveRoomsFromTiles,
@@ -106,6 +110,7 @@ export function migrateSaveState(rawState: GameState): GameState {
     distributionChannel: g.distributionChannel ?? 'self_physical',
     publisherId: g.publisherId ?? 'self',
     publisherAdvance: g.publisherAdvance ?? 0,
+    publisherAdvanceRemaining: g.publisherAdvanceRemaining ?? 0,
   }));
 
   let teams: DevTeam[];
@@ -198,13 +203,31 @@ export function migrateSaveState(rawState: GameState): GameState {
       activeResearch,
       availableEngines,
     },
-    finance: {
-      ...rawState.finance,
-      ledger: Array.isArray(rawState.finance?.ledger) ? rawState.finance.ledger : [],
-      monthlyHistory: Array.isArray(rawState.finance?.monthlyHistory)
+    finance: (() => {
+      const ledger = Array.isArray(rawState.finance?.ledger) ? rawState.finance.ledger : [];
+      const monthlyHistory = Array.isArray(rawState.finance?.monthlyHistory)
         ? rawState.finance.monthlyHistory
-        : [],
-    },
+        : [];
+      const facilityAsset = rawState.finance?.facilityAsset
+        ? {
+            costBasis: rawState.finance.facilityAsset.costBasis ?? 0,
+            accumulatedDepreciation:
+              rawState.finance.facilityAsset.accumulatedDepreciation ?? 0,
+            netBookValue: rawState.finance.facilityAsset.netBookValue ?? 0,
+          }
+        : createInitialFacilityAsset();
+      const currentMonthAccumulator =
+        rawState.finance?.currentMonthAccumulator ??
+        buildMonthAccumulatorFromLedger(ledger, rawState.date.year, rawState.date.month);
+      return {
+        ...rawState.finance,
+        ledger,
+        monthlyHistory,
+        facilityAsset,
+        currentMonthAccumulator,
+        publisherAdvanceLiability: rawState.finance?.publisherAdvanceLiability ?? 0,
+      };
+    })(),
     market: {
       ...rawState.market,
       competitors,

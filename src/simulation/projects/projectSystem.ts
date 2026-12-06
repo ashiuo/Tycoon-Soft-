@@ -642,6 +642,7 @@ export function finalizeGameRelease(
     distributionChannel: project.distributionChannel ?? 'self_physical',
     publisherId: project.publisherId ?? 'self',
     publisherAdvance: project.publisherAdvance ?? 0,
+    publisherAdvanceRemaining: project.publisherAdvance ?? 0,
     qualityScore,
     reviewScore,
     reviews,

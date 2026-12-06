@@ -6,7 +6,16 @@ import {
   OfficeGrid,
   RoomType,
 } from '../../types';
-import { canAfford } from '../economy/financeSystem';
+import {
+  applyEntryToMonthAccumulator,
+  canAfford,
+  createEmptyMonthAccumulator,
+  createInitialFacilityAsset,
+  isOperatingRevenueEntry,
+  isRecordedExpenseEntry,
+  reverseEntryFromMonthAccumulator,
+  updateFacilityAssetForEntry,
+} from '../economy/financeSystem';
 import { syncEmployeeDeskAssignments } from '../employees/employeeSystem';
 
 export const MAX_CONSTRUCTION_HISTORY = 40;
@@ -122,7 +131,8 @@ function findAddedLedgerEntry(
 
 function reverseLedgerEntry(
   finance: FinancialState,
-  entry: LedgerEntry | null
+  entry: LedgerEntry | null,
+  unlimitedMoney = false
 ): FinancialState {
   if (!entry) return finance;
 
@@ -139,11 +149,21 @@ function reverseLedgerEntry(
 
   let nextRevenue = finance.totalRevenue;
   let nextExpenses = finance.totalExpenses;
-  if (entry.amount > 0 && entry.category !== 'initial_capital' && entry.category !== 'loan') {
+  if (isOperatingRevenueEntry(entry.category, entry.amount)) {
     nextRevenue = Math.max(0, nextRevenue - entry.amount);
-  } else if (entry.amount < 0 && entry.category !== 'loan_repayment') {
+  } else if (isRecordedExpenseEntry(entry.category, entry.amount)) {
     nextExpenses = Math.max(0, nextExpenses - Math.abs(entry.amount));
   }
+
+  const facilityAsset = updateFacilityAssetForEntry(
+    finance.facilityAsset ?? createInitialFacilityAsset(),
+    entry,
+    true
+  );
+  const currentMonthAccumulator = reverseEntryFromMonthAccumulator(
+    finance.currentMonthAccumulator ?? createEmptyMonthAccumulator(entry.year, entry.month),
+    entry
+  );
 
   return {
     ...finance,
@@ -151,13 +171,16 @@ function reverseLedgerEntry(
     totalRevenue: nextRevenue,
     totalExpenses: nextExpenses,
     ledger: nextLedger,
-    isBankrupt: nextCash < -finance.creditLimit,
+    facilityAsset,
+    currentMonthAccumulator,
+    isBankrupt: unlimitedMoney ? false : nextCash < -finance.creditLimit,
   };
 }
 
 function reapplyLedgerEntry(
   finance: FinancialState,
-  entry: LedgerEntry | null
+  entry: LedgerEntry | null,
+  unlimitedMoney = false
 ): FinancialState {
   if (!entry) return finance;
 
@@ -174,11 +197,21 @@ function reapplyLedgerEntry(
 
   let nextRevenue = finance.totalRevenue;
   let nextExpenses = finance.totalExpenses;
-  if (entry.amount > 0 && entry.category !== 'initial_capital' && entry.category !== 'loan') {
+  if (isOperatingRevenueEntry(entry.category, entry.amount)) {
     nextRevenue += entry.amount;
-  } else if (entry.amount < 0 && entry.category !== 'loan_repayment') {
+  } else if (isRecordedExpenseEntry(entry.category, entry.amount)) {
     nextExpenses += Math.abs(entry.amount);
   }
+
+  const facilityAsset = updateFacilityAssetForEntry(
+    finance.facilityAsset ?? createInitialFacilityAsset(),
+    entry,
+    false
+  );
+  const currentMonthAccumulator = applyEntryToMonthAccumulator(
+    finance.currentMonthAccumulator ?? createEmptyMonthAccumulator(entry.year, entry.month),
+    restoredEntry
+  );
 
   return {
     ...finance,
@@ -186,7 +219,9 @@ function reapplyLedgerEntry(
     totalRevenue: nextRevenue,
     totalExpenses: nextExpenses,
     ledger: [restoredEntry, ...finance.ledger].slice(0, 400),
-    isBankrupt: nextCash < -finance.creditLimit,
+    facilityAsset,
+    currentMonthAccumulator,
+    isBankrupt: unlimitedMoney ? false : nextCash < -finance.creditLimit,
   };
 }
 
@@ -237,10 +272,11 @@ export function undoConstructionAction(
   }
 
   const entry = history.undoStack[history.undoStack.length - 1];
+  const unlimited = Boolean(state.devOverrides?.unlimitedMoney);
 
   // If undoing a refund (positive transaction), ensure company can cover cash deduction
   if (entry.ledgerEntry && entry.ledgerEntry.amount > 0) {
-    if (!canAfford(state.finance, entry.ledgerEntry.amount)) {
+    if (!canAfford(state.finance, entry.ledgerEntry.amount, unlimited)) {
       return {
         state,
         history,
@@ -255,7 +291,7 @@ export function undoConstructionAction(
     restoredOffice,
     entry.beforeDeskAssignments
   );
-  const finance = reverseLedgerEntry(state.finance, entry.ledgerEntry);
+  const finance = reverseLedgerEntry(state.finance, entry.ledgerEntry, unlimited);
 
   const nextState: GameState = {
     ...state,
@@ -288,10 +324,11 @@ export function redoConstructionAction(
   }
 
   const entry = history.redoStack[history.redoStack.length - 1];
+  const unlimited = Boolean(state.devOverrides?.unlimitedMoney);
 
   if (entry.ledgerEntry && entry.ledgerEntry.amount < 0) {
     const required = Math.abs(entry.ledgerEntry.amount);
-    if (!canAfford(state.finance, required)) {
+    if (!canAfford(state.finance, required, unlimited)) {
       return {
         state,
         history,
@@ -306,7 +343,7 @@ export function redoConstructionAction(
     restoredOffice,
     entry.afterDeskAssignments
   );
-  const finance = reapplyLedgerEntry(state.finance, entry.ledgerEntry);
+  const finance = reapplyLedgerEntry(state.finance, entry.ledgerEntry, unlimited);
 
   const nextState: GameState = {
     ...state,

@@ -88,6 +88,7 @@ export interface ReleasedGame {
   distributionChannel: DistributionChannelId;
   publisherId: PublisherId;
   publisherAdvance: number;
+  publisherAdvanceRemaining?: number;
   qualityScore: number; // 0-100
   reviewScore: number; // 1-10
   reviews: GameReview[];
