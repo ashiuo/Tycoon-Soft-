@@ -129,15 +129,27 @@ Suppose `grossSales` yields `netSalesPool` after `16%` platform + `26%` store (`
 
 ---
 
-## 6. Asset Register, Depreciation & Useful-Life Rules (Decision #6)
+## 6. Asset Register, Construction Assets, Refurbishment vs Maintenance & Depreciation (Decision #6)
 
-The game strictly distinguishes tracked individual assets from aggregate construction outlays—**never** depreciating ordinary expenses or untracked tile improvements:
+The game strictly tracks two fixed-asset classes (individually tracked Equipment/Furniture and the aggregate Facility Improvement Asset) and **never** depreciates ordinary operating expenses or creates synthetic asset value without actual capital spending.
 
-| Asset Group | Game Tracking | Capitalization & Valuation | Useful Life & Wear | Refurbish, Resale & Disposal |
+### 6.1 Asset Register & Useful-Life Rules
+
+| Asset Group | Tracking Model | Capitalization Rule | Useful Life & Depreciation Policy | Renovation, Demolition, Resale & Disposal |
 | --- | --- | --- | --- | --- |
-| **Equipment** (`workstation_compute`, `infrastructure_hardware`, `appliance_facility`) | Individually tracked (`id`, `purchaseDay`, `purchasePrice`, `netBookValue`, `condition`) | Added to Fixed Assets at `purchasePrice` (`'furniture'` CapEx, `0` OpEx on buy day). | `48–96` months. Straight-line depreciation down to `10%` `scrapFloor`. Active wear `0.8–1.5`/mo (`25` min); stored `inventory` `0.05`/mo (`$0` power/maint/dep). | Manual `actionRefurbishFurniture` + optional month-end `autoMaintainEquipment` (`condition < 65`) restore `condition -> 100`. Resale = `max(scrapFloor, price * 0.65 * age * cond * obso)`. Disposal Gain/Loss = `resale - netBookValue`. |
-| **Furniture & Static Fixtures** (`office_furniture`, `decor`) | Individually tracked (`id`, `purchasePrice`, `netBookValue`, `condition`) | Added to Fixed Assets at `purchasePrice` (`'furniture'` CapEx, `0` OpEx on buy day). | `120–180` months straight-line down to `10%` `scrapFloor`. Static decor (`posters`, `banners`, `bookshelves`, `trophies`, `cabinets`) has `$0` monthly maintenance and `$0` power draw. | Long lifespan with optional manual refurbish on functional seating/sofas. Resale uses age + `10%` floor; Gain/Loss = `resale - netBookValue`. |
-| **Construction Improvements** (Expansions, walls, doors, windows, flooring, wall finishes) | `OfficeTile` tracks grid state only (no per-tile cost history or condition) | Recorded as Facility CapEx (`capexConstruction`). **Not depreciated** (since per-tile cost/age is not tracked). | N/A (`0` monthly depreciation, `0` artificial tile wear). | Demolition charges `15%` framing labor (`'construction'` CapEx/fee). Floor/wall replacement grants `30%` material salvage credit (`>= 50%` min charge). |
+| **Equipment** (`workstation_compute`, `infrastructure_hardware`, `appliance_facility`) | Individually tracked (`id`, `purchaseDay`, `costBasis`, `netBookValue`, `usefulLifeMonths`, `condition`) | Capitalized at `purchasePrice` (`'furniture'` CapEx; `$0` immediate OpEx). | `48–96` months straight-line down to `10%` `scrapFloor` (`monthlyDep = round((costBasis - scrapFloor) / usefulLifeMonths)`). Active wear `0.8–1.5/mo` (`25` min); stored `inventory` wears `0.05/mo` (`$0` power/maint/dep). | Resale = `max(scrapFloor, costBasis * 0.65 * age * cond * obso)`. Disposal Gain/Loss = `resale - netBookValue`. |
+| **Furniture & Static Fixtures** (`office_furniture`, `decor`) | Individually tracked (`id`, `purchaseDay`, `costBasis`, `netBookValue`, `usefulLifeMonths`, `condition`) | Capitalized at `purchasePrice` (`'furniture'` CapEx; `$0` immediate OpEx). | `120–180` months straight-line down to `10%` `scrapFloor`. Static decor (`posters`, `banners`, `bookshelves`, `trophies`, `cabinets`) has `$0` monthly maintenance and `$0` power draw. | Resale uses age + `10%` scrap floor; Disposal Gain/Loss = `resale - netBookValue`. |
+| **Facility Improvement Asset** (Expansions, walls, doors, windows, flooring, wall finishes) | **Aggregate** `facilityAsset` record on `FinancialState` (`{ costBasis, accumulatedDepreciation, netBookValue }`), tracked **independently of `OfficeTile`** | **Initial value = `$0`** (starter lease has no owned CapEx; **zero synthetic asset value**). Actual `'construction'` spending increases `costBasis` and `netBookValue` by exact spend, represented in both Cash Flow (`capexConstruction`) and the Asset Register. | Structural & leasehold improvements pool depreciates straight-line over **`240` months (20 years)** down to `$0` residual value (`monthlyFacilityDep = min(netBookValue, round(costBasis / 240))`). | **Renovation:** Net spend increases `facilityAsset` and `capexConstruction`; replaced surface retires unrecovered basis (`min(netBookValue, round(oldMaterialCost * 0.70))`) as non-cash disposal write-off. **Demolition:** `15%` framing labor fee is OpEx (`'maintenance'`), not CapEx; demolished structure retires `min(netBookValue, estStructBasis)` from `facilityAsset` as non-cash disposal write-off. |
+
+### 6.2 Refurbishment vs. Routine Maintenance (Strict Single-Classification Rule)
+
+No payment may ever be counted as both an Operating Expense and Capital Expenditure:
+
+| Action / Service | Economic Intent | Accounting Treatment | Effect on `netBookValue`, Depreciation & Resale |
+| --- | --- | --- | --- |
+| **Routine Maintenance** *(monthly upkeep & `autoMaintainEquipment`)* | Preserves normal operating condition & slows wear | **Operating Expense (`'maintenance'`)** (`cash -abs`, `OpEx +abs`, `CapEx = $0`) | **Zero change** to `costBasis`, `netBookValue`, `usefulLifeMonths`, or monthly depreciation. Maintaining higher `condition` supports higher market `resaleValue` (yielding larger disposal gain if sold above `netBookValue`). |
+| **Condition-Only Refurbishment** *(standard `actionRefurbishFurniture` tune-up)* | Restores `condition -> 100` on existing worn hardware/furniture without adding capacity or extending lifespan | **Operating Expense (`'maintenance'`)** (`cash -abs`, `OpEx +abs`, `CapEx = $0`) | **Zero change** to `costBasis`, `netBookValue`, `usefulLifeMonths`, or monthly depreciation. Restored `condition = 100` raises market `resaleValue` (realized as `disposalGain = resale - netBookValue` only if sold). |
+| **Capital Overhaul / Spec Upgrade** *(optional future capacity or life-extending rebuild)* | Demonstrably extends `usefulLifeMonths` (e.g. `+24` mo) **and/or** raises tier/`qualityBonus` | **Capital Expenditure (`'equipment_upgrade'`)** (`cash -abs`, `CapEx +abs`, `OpEx = $0`) | Increases `asset.costBasis` and `asset.netBookValue` by exact upgrade spend, adds extended months to remaining useful life, recalculates `monthlyDep = round((netBookValue - scrapFloor) / remainingMonths)`, and raises resale basis. |
 
 ---
 
@@ -145,35 +157,36 @@ The game strictly distinguishes tracked individual assets from aggregate constru
 
 ### 7.1 Consistent Profit Hierarchy (Monthly & Reporting)
 ```text
-operatingRevenue   = recognizedGameSales                          (excludes loans, capital, kickoff advance)
-operatingExpenses  = salaries + rent + utilities + maintenance + licenses + hiring + training + project_dev + marketing + research
-EBITDA             = operatingRevenue - operatingExpenses
-monthlyDepreciation = sum(straightLineDepreciation across tracked placed equipment & furniture)
-operatingProfit    = EBITDA - monthlyDepreciation                 (EBIT)
-financingExpense   = loanInterest                                 (separate from operatingExpenses)
-disposalAndOther   = sum(furnitureResale - netBookValue) + nonRecourseAdvanceWriteOff
-netProfit          = operatingProfit - financingExpense + disposalAndOther
+operatingRevenue    = recognizedGameSales                         (excludes loans, capital, kickoff advance)
+operatingExpenses   = salaries + rent + utilities + maintenance + licenses + hiring + training + project_dev + marketing + research
+EBITDA              = operatingRevenue - operatingExpenses
+monthlyDepreciation = trackedEquipmentAndFurnitureDep + facilityImprovementDep
+operatingProfit     = EBITDA - monthlyDepreciation                (EBIT)
+financingExpense    = loanInterest                                (separate from operatingExpenses)
+disposalAndOther    = sum(furnitureResale - netBookValue) - facilityRetirementWriteOffs + nonRecourseAdvanceWriteOff
+netProfit           = operatingProfit - financingExpense + disposalAndOther
 ```
-*Note:* Clean UI summary in `FinancePanel.tsx` displays `Revenue`, `Salaries`, `OpEx` (expandable into `Rent`, `Utilities`, `Maintenance`, `Licenses`, `R&D`, `Projects`, `Marketing`), `Interest`, `Depreciation / CapEx`, and `Net Profit`.
+*Note:* Clean UI summary in `FinancePanel.tsx` displays `Revenue`, `Salaries`, `OpEx` (expandable into `Rent`, `Utilities`, `Maintenance` [incl. condition-only refurbish & demo labor], `Licenses`, `R&D`, `Projects`, `Marketing`), `Interest`, `Depreciation / CapEx / Assets`, and `Net Profit`.
 
 ### 7.2 Monthly Accumulator & Complete Category Impact Matrix
 
-`currentMonthAccumulator: CurrentMonthAccumulator` on `FinancialState` updates atomically inside `recordTransaction(...)` (independent of the `400`-entry `finance.ledger` UI buffer) and rolls cleanly on month-end. Same-month `constructionHistory.ts` undo/redo updates cash, `capex`, and `currentMonthAccumulator` without duplicating ledger entries and honors `unlimitedMoney`.
+`currentMonthAccumulator: CurrentMonthAccumulator` on `FinancialState` updates atomically inside `recordTransaction(...)` (independent of the `400`-entry `finance.ledger` UI buffer) and rolls cleanly on month-end. Same-month `constructionHistory.ts` undo/redo reverses/reapplies exact cash, `capex`, `facilityAsset` basis, and `currentMonthAccumulator` without duplicating ledger entries and honors `unlimitedMoney`.
 
-| Category | Cash | Operating Revenue | Operating Expense | CapEx | Tracked Fixed Assets | Liabilities / Debt | `netProfit` Impact |
+| Category | Cash | Operating Revenue | Operating Expense | CapEx | Asset Register (`Fixed + Facility`) | Liabilities / Debt | `netProfit` Impact |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `'initial_capital'` | `+amt` | `0` | `0` | `0` | `0` | `0` *(Equity `+amt`)* | `0` |
 | `'loan'` | `+amt` | `0` | `0` | `0` | `0` | `+amt` (`debt`) | `0` |
 | `'loan_repayment'` | `-abs` | `0` | `0` | `0` | `0` | `-abs` (`debt`) | `0` |
 | `'publisher_advance'` | `+amt` | `0` | `0` | `0` | `0` | `+amt` (`advRemaining`) | `0` |
 | `'game_sales'` | `+cashReceipt` | `+(cashReceipt + recouped)` | `0` | `0` | `0` | `-recouped` | `+(cashReceipt + recouped)` |
-| `'salaries'`, `'rent'`, `'utilities'`, `'maintenance'`, `'licenses'`, `'hiring'`, `'training'`, `'project_dev'`, `'marketing'`, `'research'` | `-abs` | `0` | `+abs` | `0` | `0` | `0` | `-abs` *(OpEx)* |
+| `'salaries'`, `'rent'`, `'utilities'`, `'maintenance'` *(incl. condition refurbish & demo labor)*, `'licenses'`, `'hiring'`, `'training'`, `'project_dev'`, `'marketing'`, `'research'` | `-abs` | `0` | `+abs` | **`0`** | `0` | `0` | `-abs` *(OpEx)* |
 | `'interest'` | `-abs` | `0` | **`0`** *(Financing)* | `0` | `0` | `0` | `-abs` *(Financing Expense)* |
-| `'construction'` | `-abs` | `0` | **`0`** | `+abs` | `0` *(Facility CapEx)* | `0` | **`0`** |
-| `'furniture'` *(buy)* | `-abs` | `0` | **`0`** | `+abs` | `+abs` (`netBookValue`) | `0` | **`0`** *(depreciates later)* |
+| `'construction'` *(builds, expansion, renovation net spend)* | `-abs` | `0` | **`0`** | `+abs` | `+abs` (`facilityAsset`) | `0` | **`0`** *(depreciates/retires separately)* |
+| `'furniture'` *(buy)* | `-abs` | `0` | **`0`** | `+abs` | `+abs` (`netBookValue`) | `0` | **`0`** *(depreciates monthly)* |
 | `'furniture_sale'` | `+resale` | `0` | `0` | `-resale` | `-bookValue` | `0` | `+(resale - bookValue)` *(Disposal G/L)* |
-| `'equipment_refurbish'` | `-abs` | `0` | `0` | `+abs` | `+min(abs, purchase - book)` | `0` | **`0`** *(restores condition)* |
-| *Monthly Depreciation* | **`0`** | `0` | `0` | `0` | `-dep` | `0` | `-dep` *(EBIT reduction)* |
+| `'equipment_upgrade'` *(life/capacity overhaul only)* | `-abs` | `0` | **`0`** | `+abs` | `+abs` (`costBasis` & `netBookValue`) | `0` | **`0`** *(depreciates over extended life)* |
+| *Monthly Depreciation (`Equipment + Facility`)* | **`0`** | `0` | `0` | `0` | `-dep` | `0` | `-dep` *(EBIT reduction)* |
+| *Facility Demolition / Renovation Basis Retirement* | **`0`** | `0` | `0` | `0` | `-retiredBasis` | `0` | `-retiredBasis` *(Disposal Write-Off)* |
 
 ### 7.3 Gradual Salaries (Decision #2)
 - Store `lastSalaryReviewYear` on `Employee`.
@@ -187,18 +200,18 @@ netProfit          = operatingProfit - financingExpense + disposalAndOther
 - **New Modules:** `src/data/economyIndex.ts`, `src/simulation/economy/valuationSystem.ts`.
 - **Future Modified Modules:** `src/types/{economy,office,employee,project,save}.ts`, `src/data/{pricingConfig,furniture,names,technologies,platforms,genres,eras}.ts`, `src/simulation/economy/financeSystem.ts`, `src/simulation/employees/employeeSystem.ts`, `src/simulation/projects/projectSystem.ts`, `src/simulation/market/marketSystem.ts`, `src/simulation/office/{gridSystem,constructionHistory}.ts`, `src/simulation/engine/gameEngine.ts`, `src/save/indexedDb.ts`, and read-only UI display wiring (`TitleScreen`, `BuildPanel`, `FinancePanel`, `ProjectsPanel`, `StaffPanel`, `ResearchPanel`, `InspectorCard`, `ReleaseModal`).
 - **Save Compatibility & Migration (`SAVE_SCHEMA_VERSION` stays `3` in Task 002; future `3 -> 4`):**
-  - Accept v1–v4 saves; backfill `currentMonthAccumulator` from open-month ledger entries, `MonthlyFinancialSummary` fields (`rent = rentAndUpkeep`, `utilities/maintenance/licenses/interest/capex/depreciation = 0`), equipment (`condition: 100`, `purchasePrice = netBookValue = catalog.cost`, `purchaseDay = totalDays`), `publisherAdvanceRemaining = 0`, `lastSalaryReviewYear = date.year`, preserving `__dev_sandbox__` and `syncAllIdCountersFromState`.
+  - Accept v1–v4 saves; backfill `currentMonthAccumulator` from open-month ledger entries, `facilityAsset` initialized to `{ costBasis: 0, accumulatedDepreciation: 0, netBookValue: 0 }` (zero synthetic asset value on legacy saves), `MonthlyFinancialSummary` fields (`rent = rentAndUpkeep`, `utilities/maintenance/licenses/interest/capex/depreciation = 0`), equipment (`condition: 100`, `purchasePrice = netBookValue = catalog.cost`, `purchaseDay = totalDays`), `publisherAdvanceRemaining = 0`, `lastSalaryReviewYear = date.year`, preserving `__dev_sandbox__` and `syncAllIdCountersFromState`.
 - **Staged Implementation Order (Preserved):**
-  1. **Stage 1:** Indices (`economyIndex.ts`, `valuationSystem.ts`), `CurrentMonthAccumulator`, separated OpEx/Financing/CapEx categories, CapEx vs OpEx P&L separation, `constructionHistory.ts` `unlimitedMoney` guards.
-  2. **Stage 2:** Catalog Year-2000 calibration, static decor `$0` maintenance, `wallMaterial` in `buildWalledRoomFromRect`, 30% salvage / 15% demo, remove hard-coded UI math (`BuildPanel.tsx`).
+  1. **Stage 1:** Indices (`economyIndex.ts`, `valuationSystem.ts`), `CurrentMonthAccumulator`, separated OpEx/Financing/CapEx categories, `facilityAsset` aggregate tracker, CapEx vs OpEx P&L separation, `constructionHistory.ts` `unlimitedMoney` guards.
+  2. **Stage 2:** Catalog Year-2000 calibration, static decor `$0` maintenance, `wallMaterial` in `buildWalledRoomFromRect`, 30% salvage / 15% OpEx demo fee + basis retirement, remove hard-coded UI math (`BuildPanel.tsx`).
   3. **Stage 3:** Utilities (`utilities`/`internet`), `software` seats, blended `maintenance`, gradual annual/level-up salaries, expandable `FinancePanel.tsx` breakdown.
   4. **Stage 4:** Daily `spentBudget` with compact rolling ledger display, completion/cancellation budget rules, recoupable publisher waterfall.
-  5. **Stage 5:** `SAVE_SCHEMA_VERSION` `3 -> 4` migration, equipment depreciation, `condition` decay, manual refurbish, `autoMaintainEquipment`.
-  6. **Stage 6:** Automated & Dev God Mode scenario calibration for **1985, 2000, and 2025** + full accounting invariant test suite (`sum(cash) === starting + ledger`, CapEx `0` immediate OpEx, 450-tx accumulator exactness, publisher waterfall reconciliation, budget completion/cancel, v1–v3 save migration). *(Insurance remains deferred).*
+  5. **Stage 5:** `SAVE_SCHEMA_VERSION` `3 -> 4` migration, equipment & `facilityAsset` depreciation (`240`-mo pool), `condition` decay, condition-only OpEx refurbish vs optional CapEx upgrade overhaul, `autoMaintainEquipment`.
+  6. **Stage 6:** Automated & Dev God Mode scenario calibration for **1985, 2000, and 2025** + full accounting invariant test suite (`sum(cash) === starting + ledger`, CapEx `0` immediate OpEx, zero double-counting of refurbish/maintenance, `facilityAsset` `$0` startup & renovation/demolition basis reductions, 450-tx accumulator exactness, publisher waterfall reconciliation, budget completion/cancel, v1–v3 save migration). *(Insurance remains deferred).*
 
 ---
 
 ## 9. Unresolved Decisions (Minimal Final Check)
 
 1. **Non-Recourse Flop Write-Off Visibility:** When a game ends its 10-week sales window (`activeWeeksRemaining === 0`) with `publisherAdvanceRemaining > 0`, confirm whether the forgiven advance balance closes silently (`0` impact on operating profit, reducing liability to `0` only) or posts as a visible non-operating `"Advance Write-off"` line item.
-2. **Facility CapEx vs Construction Balance Sheet Card:** Since `OfficeTile` improvements are **not** depreciated, confirm whether `FinancePanel` should display cumulative `Facility CapEx` purely in the Cash Flow / CapEx summary rather than inventing a synthetic building asset book value.
+2. **Scope of Capital Overhaul Refurbishment in Stage 5:** Confirm whether Stage 5 should ship **condition-only OpEx refurbishment (`'maintenance'`)** first and defer CapEx life/capacity-extending overhauls (`'equipment_upgrade'`) until later hardware progression, or include an explicit "+Tier Overhaul" CapEx button alongside condition tune-ups in Stage 5.
