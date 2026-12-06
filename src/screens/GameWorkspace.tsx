@@ -231,8 +231,9 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
   }));
 
   const [devModeUnlocked, setDevModeUnlocked] = useState<boolean>(() => {
+    if (!devPermitted) return false;
     if (isDevSandboxSlot(initialState.slotId)) return true;
-    if (devPermitted && typeof window !== 'undefined') {
+    if (typeof window !== 'undefined') {
       return new URLSearchParams(window.location.search).get('dev') === '1';
     }
     return false;
@@ -244,7 +245,8 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
   const hasActiveOverrides = Boolean(
     gameState.devOverrides && Object.values(gameState.devOverrides).some(Boolean)
   );
-  const devModeActive = devModeUnlocked || isDevSandboxSlot(gameState.slotId) || hasActiveOverrides;
+  const devModeActive =
+    devPermitted && (devModeUnlocked || isDevSandboxSlot(gameState.slotId) || hasActiveOverrides);
 
   const emitParticleTrigger = useCallback((kind: 'dust' | 'celebrate', x: number, y: number) => {
     particleSeqRef.current += 1;
@@ -281,10 +283,19 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
   useEffect(() => {
     setGameState(initialState);
     setConstructionHistory(createEmptyConstructionHistory());
-    if (isDevSandboxSlot(initialState.slotId)) {
-      setDevModeUnlocked(true);
+    setSelectedEmployeeId(null);
+    setSelectedFurnitureId(null);
+    setTool({ kind: 'select' });
+    const sandboxLoaded = devPermitted && isDevSandboxSlot(initialState.slotId);
+    const urlDev =
+      devPermitted &&
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('dev') === '1';
+    setDevModeUnlocked(sandboxLoaded || urlDev);
+    if (!sandboxLoaded) {
+      setActiveDrawer((curr) => (curr === 'dev' ? null : curr));
     }
-  }, [initialState]);
+  }, [initialState, devPermitted]);
 
   useEffect(() => {
     const onResize = () => {
@@ -842,6 +853,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
   // --- Isolated Developer Sandbox & God Mode Handlers ---
   const handleOpenDevSandbox = useCallback(
     (cloneCurrent: boolean) => {
+      if (!devPermitted) return;
       const next = cloneCurrent
         ? cloneStateForDevSandbox(gameStateRef.current)
         : createFreshDevSandbox();
@@ -856,7 +868,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
           : 'Created fresh QA Developer Sandbox.'
       );
     },
-    [notify]
+    [devPermitted, notify]
   );
 
   const handleResetSandbox = useCallback(() => {
@@ -1523,7 +1535,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
                     setGameState((prev) => devUpdateEmployeeStats(prev, empId, updates))
                   }
                   onReassignWorkstation={(empId, deskId) => {
-                    const res = devReassignEmployeeWorkstation(gameState, empId, deskId);
+                    const res = devReassignEmployeeWorkstation(gameStateRef.current, empId, deskId);
                     if (res.error) notify(res.error);
                     else setGameState(res.state);
                   }}
@@ -1532,7 +1544,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
                     notify(`Added ${type} to inventory.`);
                   }}
                   onSpawnFurnitureGrid={(type: FurnitureType, dir: Direction) => {
-                    const res = devSpawnFurnitureOnGrid(gameState, type, { direction: dir });
+                    const res = devSpawnFurnitureOnGrid(gameStateRef.current, type, { direction: dir });
                     if (res.error) {
                       notify(res.error);
                     } else {
@@ -1543,7 +1555,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
                     }
                   }}
                   onRemoveSelectedFurniture={(fid) => {
-                    const res = devRemoveSelectedFurniture(gameState, fid);
+                    const res = devRemoveSelectedFurniture(gameStateRef.current, fid);
                     if (res.error) notify(res.error);
                     else {
                       setGameState(res.state);
@@ -1562,11 +1574,12 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
                     notify('Reset office test layout.');
                   }}
                   onUnlockTech={(techId) => {
+                    const currentOffice = gameStateRef.current.office;
                     setGameState((prev) => devUnlockTech(prev, techId));
                     emitParticleTrigger(
                       'celebrate',
-                      Math.floor(gameState.office.width / 2),
-                      Math.floor(gameState.office.height / 2)
+                      Math.floor(currentOffice.width / 2),
+                      Math.floor(currentOffice.height / 2)
                     );
                   }}
                   onUnlockAllTechs={() => {
@@ -1577,11 +1590,12 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
                     setGameState((prev) => devSetActiveResearchProgress(prev, pct))
                   }
                   onCompleteResearch={() => {
+                    const currentOffice = gameStateRef.current.office;
                     setGameState((prev) => devCompleteActiveResearch(prev));
                     emitParticleTrigger(
                       'celebrate',
-                      Math.floor(gameState.office.width / 2),
-                      Math.floor(gameState.office.height / 2)
+                      Math.floor(currentOffice.width / 2),
+                      Math.floor(currentOffice.height / 2)
                     );
                     notify('Completed active research.');
                   }}
@@ -1609,7 +1623,7 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
                     setGameState((prev) => devModifyProjectStats(prev, pid, updates))
                   }
                   onGenerateTestRelease={(genre: GenreId, platformId: string) => {
-                    const res = devGenerateTestRelease(gameState, {
+                    const res = devGenerateTestRelease(gameStateRef.current, {
                       primaryGenre: genre,
                       platformId,
                     });
@@ -1617,8 +1631,8 @@ export const GameWorkspace: React.FC<GameWorkspaceProps> = ({
                     setReleasedPopup(res.released);
                     emitParticleTrigger(
                       'celebrate',
-                      Math.floor(gameState.office.width / 2),
-                      Math.floor(gameState.office.height / 2)
+                      Math.floor(res.state.office.width / 2),
+                      Math.floor(res.state.office.height / 2)
                     );
                   }}
                   onInjectMarketEvent={(title, desc, cat) => {

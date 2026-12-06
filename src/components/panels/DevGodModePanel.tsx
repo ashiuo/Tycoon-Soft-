@@ -197,6 +197,7 @@ export const DevGodModePanel: React.FC<DevGodModePanelProps> = ({
   );
   const [confirmResetOffice, setConfirmResetOffice] = useState(false);
   const [confirmResetSandbox, setConfirmResetSandbox] = useState(false);
+  const [confirmFreshSandbox, setConfirmFreshSandbox] = useState(false);
   const [confirmRemoveSelectedFurn, setConfirmRemoveSelectedFurn] = useState(false);
 
   const [techPick, setTechPick] = useState<string>(
@@ -299,13 +300,35 @@ export const DevGodModePanel: React.FC<DevGodModePanelProps> = ({
               Clone Studio into Test Sandbox
             </button>
           )}
-          <button
-            type="button"
-            onClick={onCreateFreshSandbox}
-            className="px-3 py-1.5 min-h-[38px] bg-[#2a2112] hover:bg-[#3a2d18] border border-amber-500/50 text-amber-200 cursor-pointer whitespace-nowrap"
-          >
-            New Fresh QA Sandbox
-          </button>
+          {confirmFreshSandbox ? (
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  onCreateFreshSandbox();
+                  setConfirmFreshSandbox(false);
+                }}
+                className="px-3 py-1.5 min-h-[38px] bg-red-600 hover:bg-red-500 text-white font-bold cursor-pointer whitespace-nowrap"
+              >
+                Confirm Fresh Sandbox
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmFreshSandbox(false)}
+                className="px-2.5 py-1.5 min-h-[38px] bg-[#241f18] text-amber-200 cursor-pointer whitespace-nowrap"
+              >
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmFreshSandbox(true)}
+              className="px-3 py-1.5 min-h-[38px] bg-[#2a2112] hover:bg-[#3a2d18] border border-amber-500/50 text-amber-200 cursor-pointer whitespace-nowrap"
+            >
+              New Fresh QA Sandbox
+            </button>
+          )}
           <button
             type="button"
             onClick={onDisableGodMode}

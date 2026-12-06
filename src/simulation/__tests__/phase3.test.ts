@@ -1,3 +1,4 @@
+import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { resolveEmployeeVisualState } from '../../canvas/effects/employeeAnimator';
 import { StudioParticleEngine } from '../../canvas/effects/particleSystem';
@@ -11,7 +12,15 @@ import {
 import { PROFESSION_META } from '../../data/names';
 import { PLATFORMS } from '../../data/platforms';
 import { TECHNOLOGIES } from '../../data/technologies';
-import { isDevSandboxSlot, migrateSaveState } from '../../save/indexedDb';
+import {
+  deleteSaveSlot,
+  isDevSandboxSlot,
+  listSaveSlots,
+  loadGameFromSlot,
+  migrateSaveState,
+  resetDevSandboxSlot,
+  saveGameToSlot,
+} from '../../save/indexedDb';
 import {
   cloneStateForDevSandbox,
   createFreshDevSandbox,
@@ -52,6 +61,7 @@ import {
   actionBuildStructure,
   actionPlaceFurniture,
   actionStartResearch,
+  actionTakeLoan,
   createNewGameState,
 } from '../engine/gameEngine';
 import {
@@ -136,8 +146,13 @@ describe('Phase 3: Developer God Mode & Test Save Isolation', () => {
     expect(built.error).toBeUndefined();
     expect(built.state.finance.cash).toBe(-90000);
 
+    // Taking a credit draw while unlimitedMoney is active must NOT mark studio bankrupt
+    const loaned = actionTakeLoan(built.state, 10000);
+    expect(loaned.error).toBeUndefined();
+    expect(loaned.state.finance.isBankrupt).toBe(false);
+
     // Disabling God Mode restores normal insolvency evaluation
-    const restored = devClearAllOverrides(built.state);
+    const restored = devClearAllOverrides(loaned.state);
     expect(restored.devOverrides).toBeUndefined();
     expect(restored.finance.isBankrupt).toBe(true);
   });
@@ -356,6 +371,144 @@ describe('Phase 3: Developer God Mode & Test Save Isolation', () => {
       },
     });
     expect(migratedSandbox.devOverrides?.unlimitedMoney).toBe(true);
+  });
+
+  it('persists sandbox isolation in IndexedDB, excludes sandbox from normal listings, and loads legacy Phase 0-2 saves safely', async () => {
+    const normalSlotId = 'slot_phase3_normal_iso';
+    const playerStudio = createNewGameState({
+      companyName: 'Normal Verification Co',
+      startYear: 1991,
+      startingCapital: 72000,
+      slotId: normalSlotId,
+    });
+
+    // Normal save must strip any stray devOverrides
+    await saveGameToSlot(normalSlotId, {
+      ...playerStudio,
+      devOverrides: {
+        unlimitedMoney: true,
+        bypassEraUnlocks: true,
+        waiveRent: true,
+        waiveSalaries: true,
+        waiveUpkeep: true,
+      },
+    });
+
+    // Clone to sandbox, mutate cash & overrides, and save sandbox slot
+    const cloned = devUpdateOverrides(
+      devSetCash(cloneStateForDevSandbox(playerStudio), 999999),
+      { unlimitedMoney: true, waiveRent: true }
+    );
+    await saveGameToSlot(DEV_SANDBOX_SLOT_ID, cloned);
+
+    const normalListings = await listSaveSlots(false);
+    expect(normalListings.some((m) => m.slotId === DEV_SANDBOX_SLOT_ID)).toBe(false);
+    expect(normalListings.some((m) => m.slotId === normalSlotId)).toBe(true);
+
+    const allListings = await listSaveSlots(true);
+    expect(allListings.some((m) => m.slotId === DEV_SANDBOX_SLOT_ID)).toBe(true);
+
+    const loadedNormal = await loadGameFromSlot(normalSlotId);
+    expect(loadedNormal?.finance.cash).toBe(72000);
+    expect(loadedNormal?.devOverrides).toBeUndefined();
+
+    const loadedSandbox = await loadGameFromSlot(DEV_SANDBOX_SLOT_ID);
+    expect(loadedSandbox?.finance.cash).toBe(999999);
+    expect(loadedSandbox?.devOverrides?.unlimitedMoney).toBe(true);
+    expect(loadedSandbox?.devOverrides?.waiveRent).toBe(true);
+
+    // Resetting sandbox must not affect normal save
+    await resetDevSandboxSlot();
+    expect(await loadGameFromSlot(DEV_SANDBOX_SLOT_ID)).toBeNull();
+    const normalAfterReset = await loadGameFromSlot(normalSlotId);
+    expect(normalAfterReset?.company.name).toBe('Normal Verification Co');
+
+    // Legacy Phase 0 save (v1, missing teams/rooms/inventory and with high entity IDs + stray devOverrides)
+    const legacySlotId = 'slot_legacy_v1_compat';
+    const baseLegacy = createNewGameState({
+      companyName: 'Legacy Studio 1984',
+      startYear: 1984,
+      startingCapital: 55000,
+      slotId: legacySlotId,
+    });
+    const highEmpId = 'emp_44';
+    const highFurnId = 'furn_77';
+    const legacyRaw = {
+      ...baseLegacy,
+      version: 1,
+      employees: baseLegacy.employees.map((e, idx) =>
+        idx === 0 ? { ...e, id: highEmpId, teamId: undefined as unknown as null } : e
+      ),
+      office: {
+        ...baseLegacy.office,
+        furniture: baseLegacy.office.furniture.map((f, idx) =>
+          idx === 0 ? { ...f, id: highFurnId } : f
+        ),
+        rooms: undefined,
+        inventory: undefined,
+      },
+      teams: undefined,
+      devOverrides: {
+        unlimitedMoney: true,
+        bypassEraUnlocks: true,
+        waiveRent: false,
+        waiveSalaries: false,
+        waiveUpkeep: false,
+      },
+    };
+    delete (legacyRaw as { slotId?: string }).slotId;
+
+    const dbReq = indexedDB.open('studio_tycoon_db', 1);
+    await new Promise<void>((resolve, reject) => {
+      dbReq.onsuccess = () => {
+        const db = dbReq.result;
+        const tx = db.transaction('saves', 'readwrite');
+        tx.objectStore('saves').put({
+          slotId: legacySlotId,
+          meta: {
+            slotId: legacySlotId,
+            companyName: 'Legacy Studio 1984',
+            foundedYear: 1984,
+            currentYear: 1984,
+            currentMonth: 1,
+            cash: 55000,
+            employeeCount: baseLegacy.employees.length,
+            releasedCount: 0,
+            reputation: 10,
+            savedAt: Date.now(),
+            version: 1,
+          },
+          state: legacyRaw,
+        });
+        tx.oncomplete = () => {
+          db.close();
+          resolve();
+        };
+        tx.onerror = () => reject(tx.error);
+      };
+      dbReq.onerror = () => reject(dbReq.error);
+    });
+
+    const migratedLoaded = await loadGameFromSlot(legacySlotId);
+    expect(migratedLoaded).not.toBeNull();
+    expect(migratedLoaded!.slotId).toBe(legacySlotId);
+    expect(migratedLoaded!.version).toBe(SAVE_SCHEMA_VERSION);
+    expect(migratedLoaded!.devOverrides).toBeUndefined();
+    expect(migratedLoaded!.teams.length).toBeGreaterThanOrEqual(1);
+    expect(migratedLoaded!.office.rooms.length).toBeGreaterThanOrEqual(1);
+    expect(Array.isArray(migratedLoaded!.office.inventory)).toBe(true);
+
+    // Entity ID counters synced cleanly past emp_44 and furn_77
+    const nextSpawned = devSpawnFurnitureOnGrid(migratedLoaded!, 'potted_plant');
+    expect(nextSpawned.error).toBeUndefined();
+    expect(Number(nextSpawned.furnitureId?.slice(5))).toBeGreaterThan(77);
+
+    const nextHired = devHireInstantEmployee(nextSpawned.state, 'programmer');
+    const newestEmp = nextHired.employees[nextHired.employees.length - 1];
+    expect(Number(newestEmp.id.slice(4))).toBeGreaterThan(44);
+
+    await deleteSaveSlot(normalSlotId);
+    await deleteSaveSlot(legacySlotId);
   });
 });
 

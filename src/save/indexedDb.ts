@@ -263,7 +263,12 @@ export async function loadGameFromSlot(slotId: string): Promise<GameState | null
         reject(new Error('Save file failed schema validation'));
         return;
       }
-      resolve(migrateSaveState(result.state));
+      resolve(
+        migrateSaveState({
+          ...result.state,
+          slotId: result.slotId,
+        })
+      );
     };
     req.onerror = () => reject(req.error ?? new Error('Failed to load save record'));
     tx.oncomplete = () => db.close();

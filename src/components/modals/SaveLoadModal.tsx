@@ -33,7 +33,7 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
     gameState.devOverrides &&
       Object.values(gameState.devOverrides).some(Boolean)
   );
-  const blockNormalOverwrite = !isSandbox && (devModeActive || hasDevOverrides);
+  const blockNormalSaveWrite = isSandbox || devModeActive || hasDevOverrides;
 
   const loadList = async () => {
     try {
@@ -48,8 +48,8 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
   }, []);
 
   const handleSaveCurrent = async (slotId: string) => {
-    if (blockNormalOverwrite && !isDevSandboxSlot(slotId)) {
-      onNotify('Exit Dev Mode or clone into Test Sandbox before overwriting player saves.');
+    if (blockNormalSaveWrite && !isDevSandboxSlot(slotId)) {
+      onNotify('Exit Dev Mode or leave Test Sandbox before overwriting player saves.');
       return;
     }
     setSaving(true);
@@ -84,14 +84,16 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
         </div>
 
         <div className="p-4 sm:p-5 space-y-4 overflow-y-auto overscroll-contain min-h-0">
-          {blockNormalOverwrite && (
+          {blockNormalSaveWrite && (
             <div className="bg-[#231709] border-2 border-amber-500/70 p-3 space-y-1.5 text-xs text-amber-100">
               <div className="flex items-center gap-1.5 font-bold text-amber-400">
                 <ShieldAlert className="w-4 h-4 shrink-0" />
                 <span>Developer Mode Save Protection Active</span>
               </div>
               <p className="text-[11px] text-amber-100/85">
-                Overwriting ordinary player saves is blocked while Developer God Mode overrides are active. Clone to the isolated Test Sandbox or exit Dev Mode first.
+                {isSandbox
+                  ? 'You are inside the isolated Developer Sandbox. Writing to ordinary player save slots is disabled to keep player saves clean.'
+                  : 'Overwriting ordinary player saves is blocked while Developer God Mode is active. Clone to the isolated Test Sandbox or exit Dev Mode first.'}
               </p>
             </div>
           )}
@@ -99,7 +101,7 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              disabled={saving || blockNormalOverwrite}
+              disabled={saving || (!isSandbox && blockNormalSaveWrite)}
               onClick={() => handleSaveCurrent(gameState.slotId)}
               className="pixel-btn px-3.5 py-2 min-h-[40px] bg-[#e07a38] hover:bg-[#ea8748] disabled:opacity-45 text-slate-950 font-semibold text-xs flex items-center gap-1.5 cursor-pointer"
             >
@@ -110,7 +112,7 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
             <button
               type="button"
               onClick={() => handleSaveCurrent(`slot_${Date.now()}`)}
-              disabled={saving || blockNormalOverwrite}
+              disabled={saving || blockNormalSaveWrite}
               className="pixel-btn px-3.5 py-2 min-h-[40px] bg-[#232f42] hover:bg-[#2c3b52] disabled:opacity-45 text-slate-100 text-xs font-medium cursor-pointer"
             >
               Save as New Slot
@@ -144,7 +146,7 @@ export const SaveLoadModal: React.FC<SaveLoadModalProps> = ({
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <button
                       type="button"
-                      disabled={blockNormalOverwrite}
+                      disabled={blockNormalSaveWrite}
                       onClick={() => handleSaveCurrent(slot.slotId)}
                       className="pixel-btn px-2.5 py-1.5 min-h-[38px] text-xs bg-[#1b2433] hover:bg-[#253145] disabled:opacity-40 text-slate-200 cursor-pointer"
                     >

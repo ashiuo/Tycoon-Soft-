@@ -1734,7 +1734,8 @@ export function actionUpgradeProprietaryEngine(
 }
 
 export function actionTakeLoan(state: GameState, amount: number): { state: GameState; error?: string } {
-  const next = takeStudioLoan(state.finance, state.date, amount);
+  const unlimited = Boolean(state.devOverrides?.unlimitedMoney);
+  const next = takeStudioLoan(state.finance, state.date, amount, unlimited);
   if (!next) return { state, error: 'Credit limit exceeded' };
   return { state: { ...state, finance: next } };
 }

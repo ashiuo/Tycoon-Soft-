@@ -276,7 +276,8 @@ export function processMonthEndFinances(
 export function takeStudioLoan(
   finance: FinancialState,
   date: SimDate,
-  amount: number
+  amount: number,
+  unlimitedMoney = false
 ): FinancialState | null {
   if (amount <= 0) return null;
   if (finance.debt + amount > finance.creditLimit) return null;
@@ -290,7 +291,7 @@ export function takeStudioLoan(
   return {
     ...updated,
     debt: updated.debt + amount,
-    isBankrupt: updated.cash < -updated.creditLimit,
+    isBankrupt: unlimitedMoney ? false : updated.cash < -updated.creditLimit,
   };
 }
 
