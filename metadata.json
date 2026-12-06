@@ -1,0 +1,6 @@
+{
+  "name": "Studio Tycoon",
+  "description": "Original pixel-art video game development company management simulation with historical sandbox progression.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
