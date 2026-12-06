@@ -1,234 +1,227 @@
-Task 002 — Stage 2: Catalog & Construction Price Calibration
+Studio Tycoon — Stage 3: Complete Economic Audit & Balancing Blueprint
 
-Repository: "ashiuo/Tycoon-Soft-"
-Target branch: "main"
-Architecture: "docs/latest-answer.md"
-Previous implementation: Stage 1, commit "e2faffa"
-Scope: Stage 2 only
+You are the implementation agent for "ashiuo/Tycoon-Soft-", working on "main".
 
-1. Objective
+ChatGPT is the project architect. Your task is to investigate the existing economic systems and produce a complete, evidence-based economic balancing blueprint.
 
-Connect the approved historical economy and valuation system to the actual furniture, decor, floor, wall, and construction catalogs.
+This is an analysis-only task. Do not modify gameplay code, prices, formulas, save data, or progression.
 
-The objective is to make prices economically coherent across the game's historical timeline, starting in 1980 and continuing beyond 2025.
+1. Read the project documentation
 
-Do not redesign the economy. Do not invent arbitrary price multipliers. Use the existing Stage 1 valuation system.
+Before investigating, read:
 
-2. Inspect before modifying
+- "docs/PROJECT_VISION_AND_ROADMAP.md"
+- "ARCHITECTURE.md"
+- "README.md"
+- "docs/latest-answer.md"
+- Existing economy documentation and relevant implementation files.
 
-First:
+Inspect the actual code. Do not rely only on documentation or previous reports.
 
-1. Confirm branch "main".
-2. Inspect the complete worktree.
-3. Read "docs/latest-answer.md" and the Stage 1 implementation.
-4. Inspect:
-   - "src/data/furniture.ts"
-   - "src/data/pricingConfig.ts"
-   - "src/data/economyIndex.ts"
-   - "src/simulation/economy/valuationSystem.ts"
-   - "src/simulation/office/gridSystem.ts"
-   - Construction and demolition logic.
-   - Furniture purchasing, placement, storage, retrieval, and resale.
-   - Floor and wall material purchasing.
-   - Construction UI price previews and confirmation calculations.
-   - Existing tests.
-5. Identify every place where catalog prices or construction prices are calculated, displayed, or charged.
+2. Audit all economic systems
 
-Do not modify files until the existing price flow is understood.
+Investigate the existing implementation of:
 
-3. Historical catalog price calibration
+A. Studio operating expenses
 
-Use the existing Year-2000 economic anchor and valuation functions.
+- Studio rent.
+- Electricity and other utilities.
+- Internet and communications.
+- Software subscriptions and licenses.
+- Equipment and infrastructure operating costs.
+- Other recurring expenses.
 
-Requirements
+B. Employees and workforce
 
-- Furniture prices must use the hardware or appropriate economic domain.
-- Floor, wall, and property-related construction materials must use the property domain.
-- Maintenance costs must use the approved maintenance index.
-- Do not use one universal inflation multiplier for every category.
-- Preserve historical availability years. Price calibration must not change unlock dates.
-- Preserve item specifications, footprints, bonuses, room compatibility, and visual identity.
+- Salaries by role and specialization.
+- Hiring and dismissal costs, if applicable.
+- Productivity and experience progression.
+- Team size and room capacity effects.
+- Employee specialization bonuses.
+- Salary progression across historical years.
 
-For each catalog item:
+C. Game development
 
-1. Treat its existing "cost" as its nominal launch-year price unless inspection reveals a different documented convention.
-2. Back-project its Year-2000 base cost using "backProjectBaseCost2000".
-3. Calculate its nominal price for the current simulation year using "calculateNominalPrice".
-4. Apply deterministic clean rounding.
-5. Keep catalog base values separate from the calculated current-year price.
+- Project budgets.
+- Development costs.
+- Programming and production speed.
+- Team assignment and specialization effects.
+- Project duration and milestone costs.
+- Research and technology costs.
+- Financial consequences of project failure or cancellation.
 
-Do not repeatedly inflate an already-inflated price.
+D. Equipment and property
 
-Important
+- Equipment depreciation.
+- Condition deterioration.
+- Maintenance and repair.
+- Refurbishment and replacement.
+- Resale value.
+- Insurance, if implemented.
+- Construction and furniture accounting.
 
-The same item must have consistent pricing regardless of which UI or simulation system requests its price.
+E. Revenue and publishing
 
-Create or reuse centralized price helpers. Avoid duplicated formulas in UI components and simulation systems.
+- Game sales and revenue progression.
+- Publisher advances and revenue sharing.
+- Distribution fees and deductions.
+- Royalties and payment timing.
+- Other income sources.
 
-Do not mutate shared catalog objects when calculating prices.
+F. Financial management
 
-4. Static decor and furniture upkeep
+- Monthly financial estimates versus actual charges.
+- Month-end processing.
+- Ledger consistency.
+- Operating expenses versus capital expenditure.
+- Cash flow and debt.
+- Loan interactions.
+- Bankruptcy or financial failure conditions.
 
-Static decorative items must have zero monthly upkeep.
+3. Historical economic balancing
 
-Examples include:
+The game begins in 1980 and progresses through later decades.
 
-- Potted plants.
-- Bookshelves.
-- Filing cabinets.
-- Floor lamps.
-- Posters.
-- Trophies.
-- Studio banners.
-- Whiteboards.
-- Other decorative objects without powered or service-dependent operation.
+Investigate whether economic values scale realistically across historical periods.
 
-Requirements:
+Use the existing:
 
-- Set static decor upkeep to zero.
-- Preserve purchase prices.
-- Preserve resale behavior.
-- Preserve furniture inventory behavior.
-- Do not remove upkeep from powered or operational equipment merely because it belongs to the facility category.
-- Workstations and equipment must retain appropriate operating or maintenance costs.
+- "src/data/economyIndex.ts"
+- "src/data/pricingConfig.ts"
+- "src/simulation/economy/valuationSystem.ts"
+- "src/simulation/economy/catalogPricing.ts"
 
-Review the entire furniture catalog. Do not rely only on the examples above.
+Trace how these systems interact with the rest of the game.
 
-Add tests that verify static decor does not generate monthly maintenance charges.
+Identify:
 
-5. Construction material pricing
+- Which costs already use historical valuation.
+- Which costs still use fixed values.
+- Which systems use inconsistent inflation assumptions.
+- Which calculations risk double inflation.
+- Which systems are not connected to the centralized pricing architecture.
 
-Calibrate:
+Do not replace or duplicate existing pricing helpers.
 
-- Floor materials.
-- Wall materials.
-- Doors.
-- Windows.
-- Expansion tiles.
-- Other construction-related purchases found during inspection.
+Do not present invented historical figures as verified facts. Clearly distinguish historical references, estimates, and proposed game-balancing assumptions.
 
-Use the appropriate historical economic domain and centralized pricing helpers.
+4. Economic scenarios
 
-Requirements:
+Evaluate the current economy through representative studio scenarios.
 
-- A material's price must remain consistent between the displayed preview and the amount actually charged.
-- Changing the simulation year must update the calculated price.
-- Historical availability restrictions must remain intact.
-- Existing construction undo/redo behavior must remain correct.
-- Preserve "unlimitedMoney" behavior.
-- Do not capitalize ordinary maintenance or decorative furniture into "facilityAsset".
+At minimum, analyze:
 
-6. Demolition and salvage
+1. 1980 startup: A small independent studio with limited equipment and a small team.
+2. 1990 growing studio: More employees, better equipment and larger projects.
+3. 2000 established studio: Multiple development teams and significant operating costs.
+4. 2015 professional studio: Larger projects, modern equipment and higher production expectations.
+5. 2025+ large studio: Multiple teams, substantial infrastructure and expensive development.
 
-Inspect the current demolition implementation and the approved accounting rules.
+For each scenario, estimate:
 
-Implement the documented demolition and salvage behavior.
+- Initial capital requirements.
+- Monthly salaries.
+- Monthly operating expenses.
+- Equipment and office costs.
+- Typical project development costs.
+- Expected project duration.
+- Revenue required to remain financially sustainable.
+- Main financial risks.
 
-Requirements:
+Use existing game values wherever possible. Mark missing values as unknown rather than inventing current implementation details.
 
-- Demolition must correctly remove the relevant structure or material.
-- Financial refunds must be calculated once.
-- Undo and redo must reverse and reapply the exact financial effect.
-- Do not create money through repeated demolition, undo, or redo.
-- Salvage proceeds must be classified correctly in the financial system.
-- Do not treat salvage proceeds as operating revenue.
-- Preserve the facility asset accounting established in Stage 1.
+5. Identify balance problems
 
-If the approved documentation does not specify a salvage rate or accounting treatment, do not invent one. Complete the other Stage 2 work and report the missing decision clearly.
+Find problems such as:
 
-7. Construction UI price consistency
+- Costs that are too low or too high.
+- Salaries that do not match studio income.
+- Projects that are too cheap or too expensive.
+- Progression that is too fast or too slow.
+- Economic exploits.
+- Unprofitable or excessively profitable strategies.
+- Financial systems that do not interact correctly.
+- UI estimates that differ from actual charges.
+- Historical pricing inconsistencies.
 
-Review every construction price preview and confirmation screen.
+For each finding, provide:
 
-Requirements:
+- File and function.
+- Current behavior.
+- Evidence from the implementation.
+- Why it creates a problem.
+- Recommended correction.
+- Expected gameplay impact.
 
-- Displayed price equals the actual transaction amount.
-- Show the final rounded price.
-- Recalculate when the simulation year changes.
-- Do not show a base Year-2000 value as though it were the current price.
-- Do not duplicate valuation formulas in UI code.
-- Preserve existing UI layout and interaction behavior unless a correction is required for price accuracy.
+Do not make code changes.
 
-8. Financial and gameplay safeguards
+6. Produce the proposed economic model
 
-Preserve all Stage 1 behavior:
+Design a coherent economic model for the game.
 
-- OpEx / CapEx separation.
-- Facility asset accounting.
-- Monthly transaction accumulator.
-- Duplicate transaction prevention.
-- Furniture resale classification.
-- Publisher advance write-off treatment.
-- Save compatibility.
-- Construction undo/redo safeguards.
+The model must explain how these systems interact:
 
-Do not implement Stage 3 or later features.
+- Historical economic valuation.
+- Salaries.
+- Rent and utilities.
+- Equipment maintenance and depreciation.
+- Software and infrastructure.
+- Development costs and progress.
+- Publishing and revenue.
+- Cash flow and financial risk.
 
-Do not change salaries, utilities, software, internet costs, project budgets, publisher recoupment, depreciation, condition decay, refurbishment, or insurance.
+Centralize proposed assumptions. Avoid unrelated formulas scattered throughout the codebase.
 
-Do not rebalance employee productivity, furniture bonuses, or room effects.
+The model must support a believable progression from a small 1980 studio to a large modern company without making later decades trivial or early decades impossible.
 
-9. Tests
+7. Required deliverable
 
-Add focused tests for:
+Write the complete report to:
 
-1. Historical catalog price calculation.
-2. Year-2000 anchor behavior.
-3. Price changes across different simulation years.
-4. Deterministic rounding.
-5. No repeated inflation of catalog prices.
-6. Static decor has zero monthly upkeep.
-7. Powered equipment retains appropriate upkeep.
-8. Floor and wall material price consistency.
-9. Construction preview matches the actual charge.
-10. Demolition and salvage accounting, if documented behavior is available.
-11. Undo/redo does not duplicate refunds or charges.
-12. Existing Stage 1 financial tests continue to pass.
+"docs/latest-answer.md"
 
-Run:
+Include these sections:
 
-- "npm test"
-- "npm run lint"
-- "npm run build"
+1. Executive summary.
+2. Existing economic architecture.
+3. Full system audit.
+4. Historical pricing audit.
+5. Five economic scenario analyses.
+6. Identified balance problems.
+7. Proposed economic model.
+8. Recommended implementation sequence.
+9. Required tests.
+10. Unresolved design decisions.
+11. Explicit list of files inspected.
 
-Report actual results. Do not claim checks passed unless they were executed.
+Use tables where useful. Reference exact source files, functions and existing values.
 
-10. Git workflow
+8. Strict safety rules
 
-- Work on "main" only.
-- Do not create another branch.
-- Do not force-push.
-- Do not discard unrelated changes.
-- Review the full diff.
-- Commit and push only after the implementation and required checks pass.
-- If the workspace has no Git metadata or cannot push, report this clearly. Do not claim the work is on GitHub.
+- Analysis only. Do not modify source code.
+- Do not modify pricing configuration.
+- Do not modify tests.
+- Do not change save schema.
+- Do not implement proposed formulas.
+- Do not create new economic systems.
+- Do not alter existing gameplay behavior.
+- Do not silently make design decisions.
+- Do not invent implementation results or historical data.
+- If an important system cannot be traced, explain why.
 
-11. Update the handoff
+Only "docs/latest-answer.md" may be changed for this task.
 
-Update "docs/latest-answer.md" with:
+9. Git and verification
 
-- Stage 2 implementation summary.
-- Exact files created or modified.
-- Price-calibration method.
-- Examples of calibrated prices at different years.
-- Static decor upkeep changes.
-- Construction and demolition accounting behavior.
-- Tests, lint, and build results.
-- Save compatibility status.
-- Commit SHA if pushed.
-- Any deferred decisions.
+Before finishing:
 
-Keep the report factual and concise.
+- Confirm that no source files were modified.
+- Confirm that only "docs/latest-answer.md" changed.
+- Commit and push the report to "main" if the repository is available.
+- Do not overwrite unrelated changes.
 
-12. Stop conditions
+No gameplay tests are required because this task must not change gameplay code.
 
-Stop and report rather than guessing if:
+Report the actual Git status and commit SHA. If you cannot push, state that clearly.
 
-- An existing price has no clear launch-year meaning.
-- The documented economic domain conflicts with actual item behavior.
-- A demolition or salvage rule is not defined.
-- A price change would break existing save data or financial history.
-- A required change needs Stage 3 or later functionality.
-- Existing unrelated work prevents safe implementation.
-
-Final instruction: Complete Stage 2 only. The goal is consistent, historically plausible prices across catalogs and construction, not arbitrary difficulty changes.
+Final objective: Give ChatGPT enough accurate information to approve, correct or reject the proposed economic model before Stage 4 implementation begins.
