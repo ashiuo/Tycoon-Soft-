@@ -1,4 +1,3 @@
-import { FURNITURE_CATALOG } from '../../data/furniture';
 import { calculateStudioRent } from '../../data/pricingConfig';
 import {
   CurrentMonthAccumulator,
@@ -13,6 +12,7 @@ import {
   TransactionCategory,
   TransactionClassification,
 } from '../../types';
+import { getFurnitureMonthlyUpkeep } from './catalogPricing';
 
 let txSeq = 0;
 
@@ -537,7 +537,8 @@ export function calculateMonthlyOperatingEstimate(
     waiveSalaries?: boolean;
     waiveRent?: boolean;
     waiveUpkeep?: boolean;
-  }
+  },
+  year = era.startYear
 ): {
   salaries: number;
   rent: number;
@@ -559,15 +560,9 @@ export function calculateMonthlyOperatingEstimate(
     ? 0
     : calculateStudioRent(ownedTiles, era.operatingCostMultiplier);
 
-  const catalogMap = new Map(FURNITURE_CATALOG.map((item) => [item.type, item]));
   const upkeep = options?.waiveUpkeep
     ? 0
-    : Math.round(
-        office.furniture.reduce((sum, f) => {
-          const def = catalogMap.get(f.type);
-          return sum + (def ? def.monthlyUpkeep * era.operatingCostMultiplier : 0);
-        }, 0)
-      );
+    : office.furniture.reduce((sum, f) => sum + getFurnitureMonthlyUpkeep(f.type, year), 0);
 
   return {
     salaries,
@@ -600,7 +595,13 @@ export function processMonthEndFinances(
     unlimitedMoney?: boolean;
   }
 ): FinancialState {
-  const estimate = calculateMonthlyOperatingEstimate(office, employees, era, options);
+  const estimate = calculateMonthlyOperatingEstimate(
+    office,
+    employees,
+    era,
+    options,
+    closingYear
+  );
 
   // Record fixed expenses under the closing month date
   const closingDate: SimDate = {

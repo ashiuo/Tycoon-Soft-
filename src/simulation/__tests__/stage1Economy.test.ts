@@ -7,10 +7,14 @@ import {
   getDomainIndex,
   getInternetBreakdown,
 } from '../../data/economyIndex';
-import { DOOR_BUILD_COST, EXPANSION_TILE_COST, FLOOR_CATALOG, WALL_BUILD_COST } from '../../data/furniture';
 import { deleteSaveSlot, loadGameFromSlot, migrateSaveState, saveGameToSlot } from '../../save/indexedDb';
 import { GameState, LedgerEntry, SAVE_SCHEMA_VERSION } from '../../types';
 import { devUpdateOverrides } from '../dev/godModeActions';
+import {
+  getExpansionTilePrice,
+  getFloorMaterialPrice,
+  getStructureBuildPrice,
+} from '../economy/catalogPricing';
 import {
   applyEntryToMonthAccumulator,
   classifyTransaction,
@@ -313,9 +317,11 @@ describe('Task 002 — Stage 1 Financial Foundation', () => {
     expect(expand.error).toBeUndefined();
     state = expand.state;
 
-    const carpetCost = FLOOR_CATALOG.find((f) => f.type === 'carpet')!.cost;
     const expectedConstructionCost =
-      WALL_BUILD_COST + DOOR_BUILD_COST + carpetCost + EXPANSION_TILE_COST;
+      getStructureBuildPrice('wall', 1994) +
+      getStructureBuildPrice('door', 1994) +
+      getFloorMaterialPrice('carpet', 1994) +
+      getExpansionTilePrice(1994);
     expect(state.finance.facilityAsset.costBasis).toBe(expectedConstructionCost);
     expect(state.finance.facilityAsset.netBookValue).toBe(expectedConstructionCost);
     expect(state.finance.currentMonthAccumulator.capexConstruction).toBe(expectedConstructionCost);
@@ -401,7 +407,8 @@ describe('Task 002 — Stage 1 Financial Foundation', () => {
     expect(paidWall.error).toBeUndefined();
     paidHist = recordConstructionChange(paidHist, 'Paid Wall', paidState, paidWall.state);
     paidState = paidWall.state;
-    expect(paidState.finance.facilityAsset.costBasis).toBe(WALL_BUILD_COST);
+    const wallCost1995 = getStructureBuildPrice('wall', 1995);
+    expect(paidState.finance.facilityAsset.costBasis).toBe(wallCost1995);
 
     // Drop cash to $0 and turn unlimitedMoney ON -> Redo must NOT fail with Insufficient funds or trigger isBankrupt
     const lowCashPaid = devUpdateOverrides(
@@ -415,7 +422,7 @@ describe('Task 002 — Stage 1 Financial Foundation', () => {
 
     const redonePaid = redoConstructionAction(undonePaid.state, undonePaid.history);
     expect(redonePaid.error).toBeUndefined();
-    expect(redonePaid.state.finance.facilityAsset.costBasis).toBe(WALL_BUILD_COST);
+    expect(redonePaid.state.finance.facilityAsset.costBasis).toBe(wallCost1995);
     expect(redonePaid.state.finance.isBankrupt).toBe(false);
   });
 

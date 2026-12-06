@@ -1,13 +1,16 @@
 import React, { useState } from 'react';
 import { ArchiveRestore, Expand, Redo2, RotateCw, Trash2, Undo2 } from 'lucide-react';
 import { BuildToolMode } from '../../canvas/OfficeCanvas';
+import { ROOM_TYPES_CLEAN } from '../../data/furniture';
 import {
-  DOOR_BUILD_COST,
-  EXPANSION_TILE_COST,
-  ROOM_TYPES_CLEAN,
-  WALL_BUILD_COST,
-  WINDOW_BUILD_COST,
-} from '../../data/furniture';
+  getExpansionTilePrice,
+  getFloorMaterialPrice,
+  getFurnitureMonthlyUpkeep,
+  getFurniturePrice,
+  getFurnitureResaleValue,
+  getStructureBuildPrice,
+  getWallMaterialPrice,
+} from '../../simulation/economy/catalogPricing';
 import {
   getAvailableFloors,
   getAvailableFurniture,
@@ -72,15 +75,20 @@ export const BuildPanel: React.FC<BuildPanelProps> = ({
   const [roomMode, setRoomMode] = useState<RoomToolMode>('draw_room');
   const [walledRoomMaterial, setWalledRoomMaterial] = useState<WallMaterialType>('drywall');
 
+  const simYear = gameState.date.year;
   const unlimitedMoney = Boolean(gameState.devOverrides?.unlimitedMoney);
   const bypassEra = Boolean(gameState.devOverrides?.bypassEraUnlocks);
-  const furnitureList = getAvailableFurniture(gameState.date.year, bypassEra).filter(
+  const furnitureList = getAvailableFurniture(simYear, bypassEra).filter(
     (item) => furnCategory === 'all' || item.category === furnCategory
   );
-  const floorList = getAvailableFloors(gameState.date.year, bypassEra);
-  const wallList = getAvailableWallMaterials(gameState.date.year, bypassEra);
+  const floorList = getAvailableFloors(simYear, bypassEra);
+  const wallList = getAvailableWallMaterials(simYear, bypassEra);
   const inventory = gameState.office.inventory ?? [];
   const rooms = gameState.office.rooms ?? [];
+  const wallBuildCost = getStructureBuildPrice('wall', simYear);
+  const doorBuildCost = getStructureBuildPrice('door', simYear);
+  const windowBuildCost = getStructureBuildPrice('window', simYear);
+  const expansionTileCost = getExpansionTilePrice(simYear);
 
   return (
     <div className="space-y-4">
@@ -219,7 +227,9 @@ export const BuildPanel: React.FC<BuildPanelProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {furnitureList.map((item) => {
               const active = tool.kind === 'furniture' && tool.furnitureType === item.type;
-              const affordable = unlimitedMoney || gameState.finance.cash >= item.cost;
+              const price = getFurniturePrice(item.type, simYear);
+              const monthlyUpkeep = getFurnitureMonthlyUpkeep(item.type, simYear);
+              const affordable = unlimitedMoney || gameState.finance.cash >= price;
               return (
                 <button
                   key={item.type}
@@ -238,12 +248,12 @@ export const BuildPanel: React.FC<BuildPanelProps> = ({
                         affordable ? 'text-emerald-400' : 'text-red-400'
                       }`}
                     >
-                      ${item.cost.toLocaleString()}
+                      ${price.toLocaleString()}
                     </span>
                   </div>
                   <div className="text-[11px] text-slate-400 mt-0.5">{item.description}</div>
                   <div className="text-[11px] text-slate-500 mt-1 font-mono-tabular">
-                    {item.width}x{item.height} · ${item.monthlyUpkeep}/mo upkeep
+                    {item.width}x{item.height} · ${monthlyUpkeep.toLocaleString()}/mo upkeep
                   </div>
                 </button>
               );
@@ -269,7 +279,7 @@ export const BuildPanel: React.FC<BuildPanelProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {inventory.map((stored) => {
                 const def = getCatalogItem(stored.type);
-                const resale = Math.round(def.cost * 0.6);
+                const resale = getFurnitureResaleValue(stored.type, simYear);
                 const active =
                   tool.kind === 'retrieve_furniture' && tool.inventoryItemId === stored.id;
 
@@ -525,7 +535,7 @@ export const BuildPanel: React.FC<BuildPanelProps> = ({
                           <option value="">Floor Material...</option>
                           {floorList.map((fl) => (
                             <option key={fl.type} value={fl.type}>
-                              {fl.name} (${fl.cost}/t)
+                              {fl.name} (${getFloorMaterialPrice(fl.type, simYear).toLocaleString()}/t)
                             </option>
                           ))}
                         </select>
@@ -540,7 +550,7 @@ export const BuildPanel: React.FC<BuildPanelProps> = ({
                         >
                           {wallList.map((w) => (
                             <option key={w.type} value={w.type}>
-                              Walls: {w.name} (${w.cost}/t)
+                              Walls: {w.name} (${getWallMaterialPrice(w.type, simYear).toLocaleString()}/t)
                             </option>
                           ))}
                         </select>
@@ -579,9 +589,9 @@ export const BuildPanel: React.FC<BuildPanelProps> = ({
       {tab === 'structure' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {[
-            { label: 'Build Wall', structure: 'wall' as const, cost: WALL_BUILD_COST, desc: 'Enclose rooms and isolate workspaces.' },
-            { label: 'Place Door', structure: 'door' as const, cost: DOOR_BUILD_COST, desc: 'Allow staff to pass between rooms.' },
-            { label: 'Place Window', structure: 'window' as const, cost: WINDOW_BUILD_COST, desc: 'Natural daylight along studio walls.' },
+            { label: 'Build Wall', structure: 'wall' as const, cost: wallBuildCost, desc: 'Enclose rooms and isolate workspaces.' },
+            { label: 'Place Door', structure: 'door' as const, cost: doorBuildCost, desc: 'Allow staff to pass between rooms.' },
+            { label: 'Place Window', structure: 'window' as const, cost: windowBuildCost, desc: 'Natural daylight along studio walls.' },
             { label: 'Clear Structure', structure: 'none' as const, cost: 0, desc: 'Remove wall, door, or window tile.' },
           ].map((item) => {
             const active = tool.kind === 'structure' && tool.structure === item.structure;
@@ -599,7 +609,7 @@ export const BuildPanel: React.FC<BuildPanelProps> = ({
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-white">{item.label}</span>
                   <span className="text-xs font-mono-tabular text-emerald-400">
-                    {item.cost > 0 ? `$${item.cost}` : 'Free'}
+                    {item.cost > 0 ? `$${item.cost.toLocaleString()}` : 'Free'}
                   </span>
                 </div>
                 <div className="text-[11px] text-slate-400 mt-0.5">{item.desc}</div>
@@ -619,7 +629,7 @@ export const BuildPanel: React.FC<BuildPanelProps> = ({
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-white">Expand Office Floor</span>
               <span className="text-xs font-mono-tabular text-emerald-400">
-                ${EXPANSION_TILE_COST} / tile
+                ${expansionTileCost.toLocaleString()} / tile
               </span>
             </div>
             <div className="text-[11px] text-slate-400 mt-0.5">
@@ -636,6 +646,7 @@ export const BuildPanel: React.FC<BuildPanelProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {floorList.map((fl) => {
                 const active = tool.kind === 'floor' && tool.floor === fl.type;
+                const floorCost = getFloorMaterialPrice(fl.type, simYear);
                 return (
                   <button
                     key={fl.type}
@@ -650,7 +661,7 @@ export const BuildPanel: React.FC<BuildPanelProps> = ({
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-white">{fl.name}</span>
                       <span className="text-xs font-mono-tabular text-emerald-400 shrink-0">
-                        ${fl.cost} / tile
+                        ${floorCost.toLocaleString()} / tile
                       </span>
                     </div>
                     <div className="text-[11px] text-slate-400 mt-0.5">{fl.description}</div>
@@ -668,6 +679,7 @@ export const BuildPanel: React.FC<BuildPanelProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {wallList.map((wm) => {
                 const active = tool.kind === 'wall_material' && tool.wallMaterial === wm.type;
+                const wallCost = getWallMaterialPrice(wm.type, simYear);
                 return (
                   <button
                     key={wm.type}
@@ -682,7 +694,7 @@ export const BuildPanel: React.FC<BuildPanelProps> = ({
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-white">{wm.name}</span>
                       <span className="text-xs font-mono-tabular text-emerald-400 shrink-0">
-                        ${wm.cost} / wall
+                        ${wallCost.toLocaleString()} / wall
                       </span>
                     </div>
                     <div className="text-[11px] text-slate-400 mt-0.5">{wm.description}</div>

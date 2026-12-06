@@ -3,6 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { FLOOR_CATALOG, FURNITURE_CATALOG, WALL_CATALOG } from '../../data/furniture';
 import { deleteSaveSlot, loadGameFromSlot, migrateSaveState, saveGameToSlot } from '../../save/indexedDb';
 import { GameState, SAVE_SCHEMA_VERSION } from '../../types';
+import {
+  getFurnitureMonthlyUpkeep,
+  getFurnitureResaleValue,
+} from '../economy/catalogPricing';
 import { calculateMonthlyOperatingEstimate } from '../economy/financeSystem';
 import {
   actionApplyFloorToRoom,
@@ -54,14 +58,14 @@ describe('Phase 2 — Furniture Inventory, Room Construction, Materials & Undo/R
       expect(serverPlace.error).toBeUndefined();
       const placedServer =
         serverPlace.state.office.furniture[serverPlace.state.office.furniture.length - 1];
-      const serverUpkeep = Math.round(
-        getCatalogItem('server_rack').monthlyUpkeep * era.operatingCostMultiplier
-      );
+      const serverUpkeep = getFurnitureMonthlyUpkeep('server_rack', base.date.year);
 
       const upkeepBefore = calculateMonthlyOperatingEstimate(
         serverPlace.state.office,
         serverPlace.state.employees,
-        era
+        era,
+        undefined,
+        base.date.year
       ).upkeep;
       const cashBeforeStore = serverPlace.state.finance.cash;
       const ledgerBeforeStore = serverPlace.state.finance.ledger.length;
@@ -80,7 +84,9 @@ describe('Phase 2 — Furniture Inventory, Room Construction, Materials & Undo/R
         calculateMonthlyOperatingEstimate(
           storedServer.state.office,
           storedServer.state.employees,
-          era
+          era,
+          undefined,
+          base.date.year
         ).upkeep
       ).toBe(upkeepBefore - serverUpkeep);
 
@@ -141,8 +147,7 @@ describe('Phase 2 — Furniture Inventory, Room Construction, Materials & Undo/R
       expect(p1.error).toBeUndefined();
       expect(p2.error).toBeUndefined();
 
-      const itemCost = getCatalogItem('qa_rig').cost;
-      const expectedRefund = Math.round(itemCost * 0.6);
+      const expectedRefund = getFurnitureResaleValue('qa_rig', base.date.year);
 
       const placedId = p2.state.office.furniture[p2.state.office.furniture.length - 2].id;
       const toStoreId = p2.state.office.furniture[p2.state.office.furniture.length - 1].id;

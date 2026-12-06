@@ -1,11 +1,10 @@
 import {
-  DOOR_BUILD_COST,
   FLOOR_CATALOG,
   FURNITURE_CATALOG,
   ROOM_TYPES_CLEAN,
-  WALL_BUILD_COST,
   WALL_CATALOG,
 } from '../../data/furniture';
+import { getStructureBuildPrice } from '../economy/catalogPricing';
 import {
   Direction,
   FloorType,
@@ -842,7 +841,8 @@ export function previewWalledRoom(
   x1: number,
   y1: number,
   x2: number,
-  y2: number
+  y2: number,
+  year = 1980
 ): {
   valid: boolean;
   reason?: string;
@@ -1022,13 +1022,15 @@ export function previewWalledRoom(
   }
 
   const wallTiles: Array<{ x: number; y: number }> = [];
+  const doorCost = getStructureBuildPrice('door', year);
+  const wallCost = getStructureBuildPrice('wall', year);
   let cost = 0;
 
   for (const pt of perimeterTiles) {
     const t = grid.tiles[pt.y][pt.x];
     if (doorTile && pt.x === doorTile.x && pt.y === doorTile.y) {
       if (t.structure !== 'door') {
-        cost += DOOR_BUILD_COST;
+        cost += doorCost;
       }
       continue;
     }
@@ -1037,7 +1039,7 @@ export function previewWalledRoom(
       continue;
     }
     wallTiles.push({ x: pt.x, y: pt.y });
-    cost += WALL_BUILD_COST;
+    cost += wallCost;
   }
 
   return {
@@ -1104,12 +1106,13 @@ export function buildWalledRoomFromRect(
   y2: number,
   roomType: RoomType,
   customName?: string,
-  wallMaterial: WallMaterialType = 'drywall'
+  wallMaterial: WallMaterialType = 'drywall',
+  year = 1980
 ): { grid: OfficeGrid; room: OfficeRoom; totalCost: number } | { error: string } {
   if (roomType === 'unassigned') {
     return { error: 'Select a specialized room type before constructing a walled room' };
   }
-  const preview = previewWalledRoom(grid, x1, y1, x2, y2);
+  const preview = previewWalledRoom(grid, x1, y1, x2, y2, year);
   if (!preview.valid) {
     return { error: preview.reason ?? 'Cannot build walled room here' };
   }

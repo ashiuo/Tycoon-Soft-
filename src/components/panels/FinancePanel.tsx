@@ -20,7 +20,8 @@ export const FinancePanel: React.FC<FinancePanelProps> = ({
     gameState.office,
     gameState.employees,
     era,
-    gameState.devOverrides
+    gameState.devOverrides,
+    gameState.date.year
   );
 
   const remainingCredit = Math.max(0, gameState.finance.creditLimit - gameState.finance.debt);

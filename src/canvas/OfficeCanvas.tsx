@@ -495,7 +495,7 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
           if (p.roomDrag && isRectDragTool(p.tool)) {
             const { x1, y1, x2, y2 } = p.roomDrag;
             if (p.tool.kind === 'build_walled_room') {
-              const prev = previewWalledRoom(gs.office, x1, y1, x2, y2);
+              const prev = previewWalledRoom(gs.office, x1, y1, x2, y2, gs.date.year);
               const b = prev.bounds;
               ctx.fillStyle = prev.valid
                 ? 'rgba(16, 185, 129, 0.22)'
@@ -813,7 +813,8 @@ export const OfficeCanvas: React.FC<OfficeCanvasProps> = ({
         roomDrag.x1,
         roomDrag.y1,
         roomDrag.x2,
-        roomDrag.y2
+        roomDrag.y2,
+        gameState.date.year
       );
       dragBadgeValid = prev.valid;
       dragBadgeText = prev.valid

@@ -1,7 +1,11 @@
 import React from 'react';
 import { Archive, Move, RotateCw, Trash2, X } from 'lucide-react';
 import { PROFESSION_META, SPECIALIZATION_META } from '../../data/names';
-import { PRICING_CONFIG, calculateFurnitureResaleValue } from '../../data/pricingConfig';
+import { PRICING_CONFIG } from '../../data/pricingConfig';
+import {
+  getFurnitureMonthlyUpkeep,
+  getFurnitureResaleValue,
+} from '../../simulation/economy/catalogPricing';
 import { getCatalogItem } from '../../simulation/office/gridSystem';
 import { Employee, EmployeeSkills, GameState } from '../../types';
 
@@ -111,7 +115,8 @@ export const InspectorCard: React.FC<InspectorCardProps> = ({
     const assigned = furn.assignedEmployeeId
       ? gameState.employees.find((e) => e.id === furn.assignedEmployeeId)
       : null;
-    const resale = calculateFurnitureResaleValue(def.cost);
+    const resale = getFurnitureResaleValue(furn.type, gameState.date.year);
+    const upkeep = getFurnitureMonthlyUpkeep(furn.type, gameState.date.year);
 
     return (
       <div className={positionClass}>
@@ -131,7 +136,7 @@ export const InspectorCard: React.FC<InspectorCardProps> = ({
         </div>
 
         <div className="text-[11px] text-slate-400 font-mono-tabular">
-          {def.width}x{def.height} · ${def.monthlyUpkeep}/mo upkeep · Sell +${resale.toLocaleString()}
+          {def.width}x{def.height} · ${upkeep.toLocaleString()}/mo upkeep · Sell +${resale.toLocaleString()}
         </div>
 
         {def.isWorkstation && (

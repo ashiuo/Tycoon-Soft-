@@ -1,93 +1,81 @@
-# Studio Tycoon — Task 002 Stage 1 Implementation Handoff
+# Task 002 — Stage 2: Catalog & Construction Price Calibration (Summary)
 
-**Date:** 2026-12-06  
-**Scope Completed:** Stage 1 only (`Task 002 — Stage 1 Implementation (Approved)`)  
-**Target Branch / Git Status:** No `.git` metadata is present in `/app/applet` (`git status` exits with `not a git repository`); all changes remain uncommitted in the local workspace (no commit SHA / push performed).
+## 1. Stage 2 Implementation Summary
+Connected Stage 1's Year-2000 economic indices (`src/data/economyIndex.ts`) and valuation helpers (`src/simulation/economy/valuationSystem.ts`) to all furniture, static decor, floor materials, wall materials, structure construction, and studio floor expansion tiles across simulation actions, month-end operating upkeep, walled-room previews, and construction/inspector UI.
 
----
-
-## 1. What Was Implemented
-
-1. **Economy Indices & Valuation (`2A`):**
-   - Added `Year 2000 = 1.00` benchmark tables (`1980..2025` in 5-year steps) and post-2025 extrapolation rules across 7 independent domains (`labor`, `property`, `hardware`, `publishing`, `utilities`, `software`, `internet`), plus the blended maintenance index (`0.60 * property + 0.40 * hardware`).
-   - Added deterministic valuation helpers (`getValuationIndex`, `cleanRoundPrice`, `calculateNominalPrice`, `backProjectBaseCost2000`, `getHistoricalEconomySnapshot`) kept strictly separate from catalog item prices and era availability gating.
-
-2. **Monthly Financial Accumulation (`2B`):**
-   - Added `CurrentMonthAccumulator` (`FinancialState.currentMonthAccumulator`) with `processedTxIds` duplicate-prevention so each ledger transaction contributes exactly once—even when monthly volume exceeds the 400-entry `ledger` display cap.
-   - Reordered `tickSimulationDay` so month-end close runs cleanly before Day-1 weekly sales post in the new month, and preserved/rolled over accumulators cleanly in `processMonthEndFinances`.
-
-3. **Financial Transaction Classification (`2C`):**
-   - Separated transaction classifications into `operating_revenue`, `operating_expense` (`salaries`, `rent`, `utilities`, `maintenance`, `licenses`, `marketing`, `development`, `research`, `hiring`, `training`), `financing_expense` (`interest`), `capex` (`construction`, `furniture`), `asset_disposal` (`furniture_sale`), `capital_or_financing` (`initial_capital`, `loan`, `loan_repayment`, `publisher_advance`), and `non_operating_income` (`advance_write_off`).
-   - Updated `recordTransaction`, `summarizeMonthFromAccumulator`, `processMonthEndFinances`, and `FinancePanel` so CapEx (`construction`, `furniture`) and `furniture_sale` proceeds no longer distort operating expenses/revenue, and monthly interest posts as `'interest'` separate from rent/upkeep.
-
-4. **Facility Asset (`2D`):**
-   - Added `FinancialState.facilityAsset` (`{ costBasis, accumulatedDepreciation, netBookValue }`), initialized at `$0` with zero synthetic building value.
-   - Actual `'construction'` spending increases `facilityAsset` (and construction undo/redo reverses/reapplies it). Furniture CapEx and routine `'maintenance'`/`'rent'`/`'utilities'` never capitalize into `facilityAsset`.
-
-5. **Construction History Safeguards (`2E`):**
-   - Updated `undoConstructionAction` and `redoConstructionAction` in `constructionHistory.ts` so `canAfford` and `isBankrupt` honor `devOverrides.unlimitedMoney`, preventing bogus charges, refunds, or false bankruptcy when `unlimitedMoney` is toggled, while keeping `facilityAsset` and `currentMonthAccumulator` synchronized.
-
-6. **Binding Decision — Publisher Advance Write-Off (`3`):**
-   - Kickoff publisher advances now record under `'publisher_advance'` (increasing cash and `FinancialState.publisherAdvanceLiability`, and initializing `ReleasedGame.publisherAdvanceRemaining`) without inflating operating revenue.
-   - When a game's sales window ends (`activeWeeksRemaining` reaches `0`) with an unrecouped advance, `stepMarketWeekly` clears `publisherAdvanceRemaining` to `0` and emits a write-off processed by `recordPublisherAdvanceWriteOff`, clearing `publisherAdvanceLiability` and adding a visible `"Advance Write-off"` ledger entry (`category: 'advance_write_off'`, `amount: 0`, `nonCashAmount: forgiven`).
-
----
+All Stage 1 invariants (`CurrentMonthAccumulator`, OpEx/CapEx separation, `facilityAsset` accounting, publisher advance write-offs, `SAVE_SCHEMA_VERSION = 3`, and `unlimitedMoney` undo/redo safeguards) remain intact.
 
 ## 2. Exact Files Created or Modified
+### Created
+- `src/simulation/economy/catalogPricing.ts`
+- `src/simulation/__tests__/stage2CatalogPricing.test.ts`
 
-**Created:**
-- `src/data/economyIndex.ts`
-- `src/simulation/economy/valuationSystem.ts`
-- `src/simulation/__tests__/stage1Economy.test.ts`
+### Modified
+- `src/types/office.ts` (added `priceDomain: 'hardware' | 'property'` to `FurnitureCatalogItem`)
+- `src/data/furniture.ts` (assigned `priceDomain` per item and set `monthlyUpkeep: 0` on all 9 static decor items)
+- `src/simulation/economy/financeSystem.ts` (switched furniture upkeep calculation to `getFurnitureMonthlyUpkeep(type, year)` and passed `closingYear` in `processMonthEndFinances`)
+- `src/simulation/office/gridSystem.ts` (calibrated `previewWalledRoom` and `buildWalledRoomFromRect` using `getStructureBuildPrice(..., year)`)
+- `src/simulation/engine/gameEngine.ts` (routed structure, floor, wall finish, expansion tile, furniture purchase, furniture resale, and room-wide flooring/wall actions through centralized `catalogPricing` helpers)
+- `src/components/panels/BuildPanel.tsx` (displayed year-calibrated furniture, inventory resale, floor, wall, structure, and expansion prices using `catalogPricing` helpers)
+- `src/components/modals/InspectorCard.tsx` (displayed year-calibrated furniture upkeep and resale refund)
+- `src/canvas/OfficeCanvas.tsx` (passed `gs.date.year` / `gameState.date.year` into `previewWalledRoom`)
+- `src/components/panels/FinancePanel.tsx` (passed `gameState.date.year` into `calculateMonthlyOperatingEstimate`)
+- `src/simulation/__tests__/phase2.test.ts` (updated expected upkeep and resale assertions to Stage 2 calibrated values)
+- `src/simulation/__tests__/stage1Economy.test.ts` (updated expected construction costBasis assertions to Stage 2 calibrated values)
 
-**Modified:**
-- `src/types/economy.ts`
-- `src/types/project.ts`
-- `src/simulation/economy/financeSystem.ts`
-- `src/simulation/office/constructionHistory.ts`
-- `src/simulation/projects/projectSystem.ts`
-- `src/simulation/market/marketSystem.ts`
-- `src/simulation/dev/godModeActions.ts`
-- `src/simulation/engine/gameEngine.ts`
-- `src/save/indexedDb.ts`
-- `src/components/panels/FinancePanel.tsx`
-- `src/simulation/__tests__/phase2.test.ts` *(updated furniture-resale assertions from pre-Stage-1 `'furniture'`/`totalRevenue` behavior to `'furniture_sale'` non-operating disposal behavior)*
-- `docs/latest-answer.md`
+## 3. Price-Calibration Method
+- Each catalog item's existing nominal `cost` (and `PRICING_CONFIG.construction.*` 1980 base values for walls, doors, windows, and expansion tiles) is treated as its launch-year (`availableYear`) price.
+- On module initialization in `src/simulation/economy/catalogPricing.ts`, immutable lookup maps precompute Year-2000 base anchors via `backProjectBaseCost2000` without mutating `FURNITURE_CATALOG`, `FLOOR_CATALOG`, or `WALL_CATALOG` or altering `availableYear` unlock dates.
+- Runtime queries compute nominal USD prices for the current simulation year via `calculateNominalPrice` with `cleanRoundPrice`, ensuring idempotent calculations without compounding inflation:
+  - `'hardware'` domain: powered workstations and operational equipment (17 items).
+  - `'property'` domain: non-electronic furnishings/fixtures (`exec_desk`, `reception_desk`, `lounge_sofa`, `meeting_table`, `drafting_table`), all 9 `'decor'` items, `FLOOR_CATALOG`, `WALL_CATALOG`, `wall`, `door`, `window`, and `expansion` tiles.
+  - `'maintenance'` domain (`0.60 * property + 0.40 * hardware`): monthly furniture upkeep for powered workstations and operational equipment, replacing `era.operatingCostMultiplier` for furniture upkeep.
 
----
+## 4. Calibrated Price Examples Across Years (USD)
+| Item / Action | Domain | 1980 | 2000 | 2015 | 2025 | 2030 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `dev_desk` purchase | `hardware` | $800 | $570 | $510 | $540 | $540 |
+| `dev_desk` monthly upkeep | `maintenance` | $35 | $40 | $50 | $60 | $65 |
+| `exec_desk` purchase | `property` | $1,600 | $3,075 | $4,625 | $6,000 | $6,700 |
+| `potted_plant` purchase | `property` | $240 | $460 | $690 | $900 | $1,000 |
+| `potted_plant` monthly upkeep | `maintenance` | $0 | $0 | $0 | $0 | $0 |
+| `server_rack` purchase *(1990 launch)* | `hardware` | $2,750 | $1,975 | $1,775 | $1,850 | $1,850 |
+| `server_rack` monthly upkeep | `maintenance` | $85 | $100 | $120 | $150 | $160 |
+| `carpet` floor tile | `property` | $40 | $75 | $120 | $150 | $170 |
+| `drywall` finish | `property` | $15 | $30 | $45 | $55 | $65 |
+| Build Wall (`wall`) | `property` | $120 | $230 | $350 | $450 | $500 |
+| Place Door (`door`) | `property` | $220 | $420 | $630 | $820 | $920 |
+| Place Window (`window`) | `property` | $260 | $500 | $750 | $980 | $1,075 |
+| Expand Floor Tile (`expansion`) | `property` | $180 | $350 | $520 | $670 | $750 |
 
-## 3. Important Accounting Behavior
+## 5. Static Decor Upkeep Changes
+All 9 non-powered `'decor'` items in `src/data/furniture.ts` now have `monthlyUpkeep: 0` (and `getFurnitureMonthlyUpkeep` enforces `$0` across all years):
+- `filing_cabinet` (was `$5`)
+- `bookshelf` (was `$5`)
+- `floor_lamp` (was `$8`)
+- `game_poster` (was `$4`)
+- `whiteboard_wall` (was `$8`)
+- `ergo_chair` (was `$10`)
+- `potted_plant` (was `$8`)
+- `trophy_case` (was `$6`)
+- `studio_banner` (was `$5`)
 
-- **Cash vs. OpEx vs. CapEx:** CapEx transactions (`'construction'`, `'furniture'`) reduce `cash` and increment `capexConstruction` / `capexFurniture`, while leaving `totalExpenses`, `operatingExpenses`, and `ebitda` unaffected. `'furniture_sale'` increases `cash` and `assetDisposalProceeds` without inflating operating `totalRevenue`.
-- **Month-End Charges:** `processMonthEndFinances` now posts separate `'rent'`, `'maintenance'`, and `'interest'` ledger entries instead of lumping them into `'rent_utilities'`.
-- **Non-Cash Advance Write-off:** `recordPublisherAdvanceWriteOff` writes `amount: 0` with `nonCashAmount: forgiven` so `cash` and `operatingRevenue` (`totalRevenue`) remain unchanged, while `currentMonthAccumulator.nonOperatingIncome` adds the forgiven amount into `MonthlyFinancialSummary.netProfit` (`operatingProfit - interest + nonOperatingIncome`) **exactly once**.
-- **Duplicate Prevention:** `CurrentMonthAccumulator.processedTxIds` guarantees every transaction ID is applied or reversed at most once, even beyond the 400-entry `ledger` slice.
+Purchase pricing, 60% resale refunds, furniture inventory storage/retrieval, and room/comfort/morale bonuses are preserved. All 22 powered `'workstation'` (9) and operational `'facility'` (13) items retain `'maintenance'`-indexed upkeep.
 
----
+## 6. Construction & Demolition Accounting Behavior
+- **Construction & Materials**: `actionBuildStructure`, `actionPaintFloor`, `actionExpandTile`, `actionSetWallMaterial`, `actionBuildWalledRoom`, `actionApplyFloorToRoom`, and `actionApplyWallMaterialToRoom` charge exact year-calibrated `'property'` prices matching `BuildPanel` and `OfficeCanvas` (`previewWalledRoom`) previews. Construction spending continues to record `-cost` under `'construction'` (CapEx) and update `facilityAsset.costBasis` / `netBookValue` when not in `unlimitedMoney` mode.
+- **Demolition & Missing Salvage Rule**: `Clear Structure` (`structure === 'none'`) removes wall/door/window tiles cleanly at `$0` cost and `$0` refund, producing zero cash, revenue, or `facilityAsset` mutation and remaining money-neutral across repeated demolish/undo/redo cycles.
+- **Missing Decision Reported**: Neither `docs/last-answer.md`, `docs/PROJECT_VISION_AND_ROADMAP.md`, `docs/TYCOON SOFT`, `README.md`, nor `ARCHITECTURE.md` defines a construction demolition salvage rate or salvage accounting rule. Per Stage 2 stop/guardrail instructions, no salvage rate or refund accounting was invented.
 
-## 4. Verification Results
+## 7. Verification Results
+- `npm test` (`vitest run`): **Passed** (`8` test files, `55/55` tests passed, including `stage2CatalogPricing.test.ts` `6/6` and `stage1Economy.test.ts` `8/8`).
+- `npm run lint` (`tsc --noEmit`): **Passed** (exit `0`).
+- `npm run build` (`vite build`): **Passed** (exit `0`, `dist/` bundle generated cleanly).
 
-- **`npm test` (`vitest run`):** Passed (`7` test files, `49/49` tests passed):
-  - `src/simulation/__tests__/stage1Economy.test.ts`: 8 passed (covers economy index anchors & interpolation, valuation & Year-2000 back-projection, OpEx/interest/CapEx separation, 400-tx accumulator exactness & deduplication, `$0` initial/migrated `facilityAsset`, construction capitalization vs non-capitalized maintenance, `unlimitedMoney` undo/redo safeguards, and non-cash publisher advance write-off & IndexedDB persistence).
-  - `src/simulation/__tests__/phase3.test.ts`: 11 passed.
-  - `src/simulation/__tests__/simulation.test.ts`: 7 passed.
-  - `src/simulation/__tests__/phase2.test.ts`: 9 passed.
-  - `src/simulation/__tests__/phase0.test.ts`: 4 passed.
-  - `src/simulation/__tests__/milestone2.test.ts`: 7 passed.
-  - `src/canvas/__tests__/cameraAndResponsive.test.ts`: 3 passed.
-- **`npm run lint` (`tsc --noEmit`):** Passed (exit code `0`).
-- **`npm run build` (`vite build`):** Passed (exit code `0`, `dist/` built cleanly in `783ms`).
+## 8. Save Compatibility & Git Status
+- **Save Compatibility**: `SAVE_SCHEMA_VERSION` remains `3`; existing saves load cleanly without migration breaks because catalog base prices are non-mutating and nominal prices are derived from `state.date.year`.
+- **Git Status / Commit SHA**: `/app/applet` has no `.git` directory (`fatal: not a git repository`), so no branch commit or push to GitHub was performed from this workspace; all changes remain local to `/app/applet`.
 
----
-
-## 5. Save Compatibility Status
-
-- **`SAVE_SCHEMA_VERSION` remains `3`** (unchanged; no breaking schema migration).
-- `migrateSaveState` in `src/save/indexedDb.ts` non-destructively backfills legacy v1–v3 saves with `facilityAsset` defaulting to `$0` (`{ costBasis: 0, accumulatedDepreciation: 0, netBookValue: 0 }`), `currentMonthAccumulator` reconstructed cleanly from existing current-month ledger entries via `buildMonthAccumulatorFromLedger`, `publisherAdvanceLiability ?? 0`, and `ReleasedGame.publisherAdvanceRemaining ?? 0`.
-
----
-
-## 6. Deferred / Blocked Items
-
-- **Deferred by Scope (Stages 2–6 & Insurance):** Catalog Year-2000 price calibration, utilities/software/gradual salary curves, daily `spentBudget` & weekly publisher advance recoupment waterfall (note: `publisherAdvanceRemaining` is tracked from kickoff/release and cleared at window end, while weekly royalty recoupment itself belongs to Stage 4), depreciation / condition decay / refurbishment, scenario calibration, and insurance remain unimplemented per Stage 1 scope boundaries.
-- **Git Commit / Push:** Could not be executed from this workspace because `/app/applet` has no `.git` directory.
+## 9. Deferred Decisions / Out of Scope
+- Demolition salvage refund rate and disposal/write-down accounting rule (awaiting explicit design decision before adding any salvage refund).
+- Stage 3+ features remain untouched: studio rent (`calculateStudioRent` / `era.operatingCostMultiplier`), salaries, utilities, software, internet costs, project budgets, publisher waterfall, depreciation, condition decay, refurbishment, insurance, and productivity/bonus balancing.

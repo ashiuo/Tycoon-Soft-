@@ -1,18 +1,13 @@
 import { DISTRIBUTION_CHANNELS, MARKETING_CHANNELS, PUBLISHER_OFFERS } from '../../data/eras';
 import {
-  DOOR_BUILD_COST,
-  EXPANSION_TILE_COST,
   FLOOR_CATALOG,
-  WALL_BUILD_COST,
   WALL_CATALOG,
-  WINDOW_BUILD_COST,
 } from '../../data/furniture';
 import { GAME_FEATURES, LICENSED_ENGINES } from '../../data/genres';
 import { PLATFORMS } from '../../data/platforms';
 import {
   PRICING_CONFIG,
   calculateEngineUpgradeCost,
-  calculateFurnitureResaleValue,
   calculateProprietaryEngineCost,
 } from '../../data/pricingConfig';
 import { TECHNOLOGIES } from '../../data/technologies';
@@ -34,6 +29,14 @@ import {
   TileStructure,
   WallMaterialType,
 } from '../../types';
+import {
+  getExpansionTilePrice,
+  getFloorMaterialPrice,
+  getFurniturePrice,
+  getFurnitureResaleValue,
+  getStructureBuildPrice,
+  getWallMaterialPrice,
+} from '../economy/catalogPricing';
 import {
   canAfford,
   createInitialFinance,
@@ -344,18 +347,11 @@ export function actionBuildStructure(
   y: number,
   structure: TileStructure
 ): { state: GameState; error?: string } {
-  const cost =
-    structure === 'wall'
-      ? WALL_BUILD_COST
-      : structure === 'door'
-      ? DOOR_BUILD_COST
-      : structure === 'window'
-      ? WINDOW_BUILD_COST
-      : 0;
+  const cost = getStructureBuildPrice(structure, state.date.year);
 
   const unlimited = Boolean(state.devOverrides?.unlimitedMoney);
   if (!canAfford(state.finance, cost, unlimited)) {
-    return { state, error: `Insufficient funds ($${cost} required)` };
+    return { state, error: `Insufficient funds ($${cost.toLocaleString()} required)` };
   }
 
   const nextOffice = setStructureOnGrid(state.office, x, y, structure);
@@ -378,24 +374,25 @@ export function actionPaintFloor(
   floor: FloorType
 ): { state: GameState; error?: string } {
   const def = FLOOR_CATALOG.find((f) => f.type === floor);
-  const cost = def?.cost ?? PRICING_CONFIG.construction.defaultFloorCost;
+  const cost = getFloorMaterialPrice(floor, state.date.year);
   const unlimited = Boolean(state.devOverrides?.unlimitedMoney);
   if (!canAfford(state.finance, cost, unlimited)) {
-    return { state, error: `Insufficient funds ($${cost} required)` };
+    return { state, error: `Insufficient funds ($${cost.toLocaleString()} required)` };
   }
 
   const nextOffice = setFloorOnGrid(state.office, x, y, floor);
   if (!nextOffice) return { state };
 
-  const finance = !unlimited
-    ? recordTransaction(
-        state.finance,
-        state.date,
-        'construction',
-        `Flooring: ${def?.name ?? floor}`,
-        -cost
-      )
-    : state.finance;
+  const finance =
+    cost > 0 && !unlimited
+      ? recordTransaction(
+          state.finance,
+          state.date,
+          'construction',
+          `Flooring: ${def?.name ?? floor}`,
+          -cost
+        )
+      : state.finance;
   return { state: { ...state, office: nextOffice, finance } };
 }
 
@@ -416,23 +413,25 @@ export function actionExpandTile(
   x: number,
   y: number
 ): { state: GameState; error?: string } {
+  const cost = getExpansionTilePrice(state.date.year);
   const unlimited = Boolean(state.devOverrides?.unlimitedMoney);
-  if (!canAfford(state.finance, EXPANSION_TILE_COST, unlimited)) {
-    return { state, error: `Insufficient funds ($${EXPANSION_TILE_COST} required)` };
+  if (!canAfford(state.finance, cost, unlimited)) {
+    return { state, error: `Insufficient funds ($${cost.toLocaleString()} required)` };
   }
   const nextOffice = expandTileOnGrid(state.office, x, y);
   if (!nextOffice) {
     return { state, error: 'Expand adjacent to existing studio floor' };
   }
-  const finance = !unlimited
-    ? recordTransaction(
-        state.finance,
-        state.date,
-        'construction',
-        'Office floor expansion',
-        -EXPANSION_TILE_COST
-      )
-    : state.finance;
+  const finance =
+    cost > 0 && !unlimited
+      ? recordTransaction(
+          state.finance,
+          state.date,
+          'construction',
+          'Office floor expansion',
+          -cost
+        )
+      : state.finance;
   return { state: { ...state, office: nextOffice, finance } };
 }
 
@@ -450,9 +449,10 @@ export function actionPlaceFurniture(
     return { state, error: `Furniture ${item.name} is not unlocked in the current era` };
   }
 
+  const cost = getFurniturePrice(type, state.date.year);
   const unlimited = Boolean(state.devOverrides?.unlimitedMoney);
-  if (!canAfford(state.finance, item.cost, unlimited)) {
-    return { state, error: `Insufficient funds ($${item.cost} required)` };
+  if (!canAfford(state.finance, cost, unlimited)) {
+    return { state, error: `Insufficient funds ($${cost.toLocaleString()} required)` };
   }
 
   const placedRes = placeFurnitureOnGrid(state.office, type, x, y, direction);
@@ -460,15 +460,16 @@ export function actionPlaceFurniture(
     return { state, error: 'Cannot place furniture on that tile' };
   }
 
-  const finance = !unlimited
-    ? recordTransaction(
-        state.finance,
-        state.date,
-        'furniture',
-        `Purchased ${item.name}`,
-        -item.cost
-      )
-    : state.finance;
+  const finance =
+    cost > 0 && !unlimited
+      ? recordTransaction(
+          state.finance,
+          state.date,
+          'furniture',
+          `Purchased ${item.name}`,
+          -cost
+        )
+      : state.finance;
   const synced = syncEmployeeDeskAssignments(state.employees, placedRes.grid);
 
   return {
@@ -499,7 +500,7 @@ export function actionSellFurniture(state: GameState, furnitureId: string): Game
   if (!removed) return state;
 
   const item = getCatalogItem(removed.removed.type);
-  const refund = calculateFurnitureResaleValue(item.cost);
+  const refund = getFurnitureResaleValue(item.type, state.date.year);
   const finance = recordTransaction(
     state.finance,
     state.date,
@@ -571,7 +572,7 @@ export function actionSellInventoryFurniture(
     return { state, error: 'Inventory item not found' };
   }
   const item = getCatalogItem(removed.removed.type);
-  const refund = calculateFurnitureResaleValue(item.cost);
+  const refund = getFurnitureResaleValue(item.type, state.date.year);
   const finance = recordTransaction(
     state.finance,
     state.date,
@@ -595,24 +596,25 @@ export function actionSetWallMaterial(
   wallMaterial: WallMaterialType
 ): { state: GameState; error?: string } {
   const def = WALL_CATALOG.find((w) => w.type === wallMaterial);
-  const cost = def?.cost ?? PRICING_CONFIG.construction.defaultWallMaterialCost;
+  const cost = getWallMaterialPrice(wallMaterial, state.date.year);
   const unlimited = Boolean(state.devOverrides?.unlimitedMoney);
   if (!canAfford(state.finance, cost, unlimited)) {
-    return { state, error: `Insufficient funds ($${cost} required)` };
+    return { state, error: `Insufficient funds ($${cost.toLocaleString()} required)` };
   }
   const nextOffice = setWallMaterialOnGrid(state.office, x, y, wallMaterial);
   if (!nextOffice) {
     return { state, error: 'Click a wall or window tile to change its finish' };
   }
-  const finance = !unlimited
-    ? recordTransaction(
-        state.finance,
-        state.date,
-        'construction',
-        `Wall finish: ${def?.name ?? wallMaterial}`,
-        -cost
-      )
-    : state.finance;
+  const finance =
+    cost > 0 && !unlimited
+      ? recordTransaction(
+          state.finance,
+          state.date,
+          'construction',
+          `Wall finish: ${def?.name ?? wallMaterial}`,
+          -cost
+        )
+      : state.finance;
   return { state: { ...state, office: nextOffice, finance } };
 }
 
@@ -658,7 +660,8 @@ export function actionBuildWalledRoom(
     y2,
     roomType,
     customName,
-    wallMaterial
+    wallMaterial,
+    state.date.year
   );
   if ('error' in res) {
     return { state, error: res.error };
@@ -766,7 +769,7 @@ export function actionApplyFloorToRoom(
   floor: FloorType
 ): { state: GameState; error?: string } {
   const def = FLOOR_CATALOG.find((f) => f.type === floor);
-  const tileCost = def?.cost ?? PRICING_CONFIG.construction.defaultFloorCost;
+  const tileCost = getFloorMaterialPrice(floor, state.date.year);
   const preview = applyFloorToRoomOnGrid(state.office, roomId, floor);
   if (!preview) {
     return { state, error: 'Room already uses this floor material' };
@@ -776,15 +779,16 @@ export function actionApplyFloorToRoom(
   if (!canAfford(state.finance, totalCost, unlimited)) {
     return { state, error: `Insufficient funds ($${totalCost.toLocaleString()} required)` };
   }
-  const finance = !unlimited
-    ? recordTransaction(
-        state.finance,
-        state.date,
-        'construction',
-        `Room flooring (${def?.name ?? floor} ×${preview.changedCount})`,
-        -totalCost
-      )
-    : state.finance;
+  const finance =
+    totalCost > 0 && !unlimited
+      ? recordTransaction(
+          state.finance,
+          state.date,
+          'construction',
+          `Room flooring (${def?.name ?? floor} ×${preview.changedCount})`,
+          -totalCost
+        )
+      : state.finance;
   return {
     state: {
       ...state,
@@ -800,7 +804,7 @@ export function actionApplyWallMaterialToRoom(
   wallMaterial: WallMaterialType
 ): { state: GameState; error?: string } {
   const def = WALL_CATALOG.find((w) => w.type === wallMaterial);
-  const tileCost = def?.cost ?? PRICING_CONFIG.construction.defaultWallMaterialCost;
+  const tileCost = getWallMaterialPrice(wallMaterial, state.date.year);
   const preview = applyWallMaterialToRoomOnGrid(state.office, roomId, wallMaterial);
   if (!preview) {
     return { state, error: 'Room walls already use this material' };

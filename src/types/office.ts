@@ -93,6 +93,7 @@ export interface FurnitureCatalogItem {
   name: string;
   description: string;
   category: 'workstation' | 'facility' | 'decor';
+  priceDomain: 'hardware' | 'property';
   width: number;
   height: number;
   cost: number;
